@@ -22,6 +22,8 @@ rolls back as one generation, so "it worked yesterday" stays recoverable.
 - One source for configs: the files under `home/` stay the single source;
   Nix renders and links them, chezmoi still deploys them on native Windows.
 - Rollback to the previous generation restores programs and configs together.
+- DevPod support is removed entirely (the `devpod` flag, its script guards,
+  CI answers and docs); no DevPod Target remains.
 - CI builds every Profile (and the darwin system) before it can be deployed;
   hosts themselves are not known in advance (client machines).
 
@@ -32,7 +34,6 @@ rolls back as one generation, so "it worked yesterday" stays recoverable.
   installing them at runtime in this phase; a later design can move them.
 - Per-project toolchains (`nix develop`, devenv) and VMs/sandboxes; possible
   follow-ups, not part of this change.
-- Moving DevPod containers to Nix; they keep the chezmoi path for now.
 - Emacs. A possible later Application, decided separately.
 
 ## Anti-goals

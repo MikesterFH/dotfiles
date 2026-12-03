@@ -30,6 +30,19 @@
 
 ---
 
+### Task 0: Remove DevPod support
+
+Independent of Nix; done first so later tasks never carry `devpod` branches.
+
+**Files:**
+- Modify: `home/.chezmoi.toml.tmpl` (drop the `devpod` data key and its detection), `home/.chezmoiignore`, `home/.chezmoiexternal.toml.tmpl`, every script under `home/.chezmoiscripts/` that guards on `devpod`, `.github/scripts/ci-answers/*.toml`, `.github/workflows/ci.yml`, `nix/home-module.nix` (`devpod = false` in `chezmoiConfig`), `CONTEXT.md`, `AGENTS.md`, `README.md`
+- Modify (append **Update** paragraph, never rewrite): `docs/adr/0001-*`, `0004-*`, `0011-*`, `0012-*`
+
+- [ ] **Step 1:** `grep -rn -i devpod --exclude-dir=.git --exclude-dir=superpowers .` lists every hit (baseline).
+- [ ] **Step 2:** Remove each hit; a `{{ if not .devpod }}` guard collapses to its body, a `{{ if .devpod }}` branch is deleted.
+- [ ] **Step 3:** Run the AGENTS.md render loop for all Profiles and the Windows render. Expected: PASS, and Step 1's grep returns only ADR **Update** lines and this plan/spec.
+- [ ] **Step 4:** Commit `dotfiles: drop DevPod support`.
+
 ### Task 1: `dev` Profile and OS-aware rendering in the module
 
 **Files:**
@@ -135,19 +148,19 @@
 - Create: `docs/adr/0028-nix-deploys-macos-linux-wsl.md`
 - Modify: `CONTEXT.md` (Target, Bootstrap Package, Application, Profile: Nix host, `init`), `AGENTS.md` (workflow + verify section), `README.md` (bootstrap: install Nix or import NixOS-WSL, `nix run github:MikesterFH/dotfiles#init`, run the printed command)
 
-- [ ] **Step 1:** Write ADR 0028: supersedes ADR 0001 for macOS/Linux/WSL, updates 0021/0027; consequences include the gated removal (Task 8) and DevPod staying on chezmoi.
+- [ ] **Step 1:** Write ADR 0028: supersedes ADR 0001 for macOS/Linux/WSL, updates 0021/0027; consequences include the gated removal (Task 8) and the end of DevPod support (Task 0).
 - [ ] **Step 2:** Update the docs; check every command in README against Task 4's printed output.
 - [ ] **Step 3:** Commit `docs: ADR 0028 and bootstrap docs for the Nix path`.
 
 ### Task 8 (gated): Remove the macOS/Linux chezmoi install path
 
-Only after the user confirms MMBP and one WSL client ran on Nix for a while (spec: migration step 3). **DevPod containers still use the Linux chezmoi path** (spec non-goal), so Linux-side removal keeps everything DevPod needs.
+Only after the user confirms MMBP and one WSL client ran on Nix for a while (spec: migration step 3). With DevPod gone (Task 0), the whole macOS/Linux chezmoi install path goes; chezmoi remains for native Windows only.
 
 **Files:**
-- Delete: `home/.chezmoiscripts/darwin/run_onchange_after_install-macos-applications.sh.tmpl`, `home/dot_config/homebrew/` (Brewfile), unix mise/tmux/yazi install scripts where DevPod does not use them
+- Delete: `home/.chezmoiscripts/{darwin,linux,unix}/` install scripts, `home/dot_config/homebrew/` (Brewfile), `home/dot_config/empty_apt-packages.txt.tmpl`, the unix mise config if no Nix host uses mise
 - Modify: `home/.chezmoiignore`, `.github/scripts/assert-unix.sh`, `.github/workflows/ci.yml` (macOS chezmoi job → removed)
 
-- [ ] **Step 1:** List what DevPod's render uses (`devpod = true` in `ci-answers`) and keep exactly that.
+- [ ] **Step 1:** Decide per remaining unix file whether the Nix module now owns it (then chezmoi ignores it on macOS/Linux).
 - [ ] **Step 2:** Adjust asserts to the reduced chezmoi scope; run the AGENTS.md render loop. Expected: FAIL, then PASS after Step 3.
 - [ ] **Step 3:** Delete/edit as listed.
 - [ ] **Step 4:** Commit `dotfiles: drop the chezmoi install path on Nix-managed Targets`.
