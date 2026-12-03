@@ -144,6 +144,11 @@ jobs:
             nix shell nixpkgs#chezmoi nixpkgs#jq -c .github/scripts/assert-unix.sh "$out/home-files" "$p" nix
           done
 
+      - name: Build the NixOS-WSL system layer
+        run: |
+          nix build --no-link --override-input dotfiles "path:$GITHUB_WORKSPACE" \
+            ./nix/ci#nixosConfigurations.wsl.config.system.build.toplevel
+
       # nix-darwin config (docs/adr/0027-nix-darwin-system-config.md): evaluating
       # the system derivation catches a removed or renamed option without a
       # macOS runner. path: like the local checks, see AGENTS.md.

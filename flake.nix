@@ -18,5 +18,7 @@
 
   outputs = { self, hunk, yazi-plugins, nixpkgs-unstable }: {
     homeManagerModules.default = import ./nix/home-module.nix { inherit self hunk yazi-plugins nixpkgs-unstable; };
+    # System layer for NixOS-WSL on client machines; needs no extra input.
+    nixosModules.wsl = import ./nix/wsl-module.nix;
   };
 }
