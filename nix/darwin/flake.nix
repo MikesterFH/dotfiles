@@ -23,7 +23,8 @@
     dotfiles.url = "github:MikesterFH/dotfiles";
   };
 
-  # Reference consumer for CI, with placeholder identities: the Mac itself is
+  # CI ONLY, never `darwin-rebuild switch` this (user `ci`, placeholder
+  # identities, dotfiles from GitHub main). Reference consumer: the Mac itself is
   # set up by `nix run github:MikesterFH/dotfiles#init`, whose local flake
   # imports the same darwinModules.mmbp.
   outputs = { nixpkgs, nix-darwin, home-manager, dotfiles, ... }: {

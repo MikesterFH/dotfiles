@@ -62,8 +62,8 @@ If you'd rather review what would happen before anything touches your `$HOME`, r
 
 1. Install Nix (the [Determinate installer](https://install.determinate.systems)); on a client machine import NixOS-WSL instead, or use Ubuntu from the Store plus the installer if custom distros are not allowed.
 2. Clone this repo to `~/dotfiles` (or pass `--source-dir`): `~/.config/nvim` links into the clone.
-3. Run `nix run github:MikesterFH/dotfiles#init`. It asks the Profile and git identities (on NixOS-WSL also an optional CA certificate and proxy) and writes a private flake to `~/.config/dotfiles/`.
-4. Run the commands it prints: `sudo darwin-rebuild switch …` on the Mac; `sudo nixos-rebuild switch …` and then `nix run github:nix-community/home-manager -- switch -b pre-nix …` on NixOS-WSL; only the latter elsewhere. Files chezmoi wrote before are kept as `*.pre-nix`.
+3. Run `nix run github:MikesterFH/dotfiles#init`. It asks the Profile and git identities and writes a private flake to `~/.config/dotfiles/`. Behind a client's TLS-intercepting proxy pass `--ca-cert corp.pem --proxy http://…` (NixOS-WSL only), and for this first run export `NIX_SSL_CERT_FILE=corp.pem` and `https_proxy` (keep them through `sudo -E`), since Nix trusts the cert only after the system switch.
+4. On a Linux/WSL host that had the chezmoi setup, mise's tools would otherwise stay ahead of Nix's on PATH; the module owns an empty `~/.config/mise/config.toml` (the old one is kept as `.pre-nix`), and `mise implode` removes mise entirely. Run the commands `init` prints: `sudo darwin-rebuild switch …` on the Mac; `sudo nixos-rebuild switch …` and then `nix run github:nix-community/home-manager -- switch -b pre-nix …` on NixOS-WSL; only the latter elsewhere. Files chezmoi wrote before are kept as `*.pre-nix`.
 
 Later: edit `~/.config/dotfiles/local.nix` for machine-specific additions, `nix flake update` in that directory to move to a newer dotfiles revision, `init --force` to change the answers. Rollback is the previous generation (`home-manager generations`, `darwin-rebuild --list-generations`).
 
@@ -77,6 +77,7 @@ dotfiles = {
   profile = "dev-server";               # or "personal" (adds the GUI apps)
   git.work     = { name = "…"; email = "…"; };
   git.personal = { name = "…"; email = "…"; };
+  # sourceDir = "/home/me/dotfiles";    # a clone is required: ~/.config/nvim links into it
   # packageSet = pkgs;                  # default: the flake's nixpkgs-unstable input
 };
 ```
@@ -88,17 +89,19 @@ Every Application comes from `dotfiles.packageSet`, by default this flake's `nix
 On the Mac, [nix-darwin](https://github.com/nix-darwin/nix-darwin) manages Nix itself, from its own flake in `nix/darwin/` (ADR 0027). It sets the Nix settings (flakes, the saunaController aarch64-linux builder), a weekly garbage collection and store optimisation, the SSH known hosts and Touch ID for `sudo`, installs the GUI Applications as Homebrew casks and runs home-manager for the dotfiles. On the Mac it is applied through the flake `init` writes (`darwinModules.mmbp`); `nix/darwin/flake.nix` is the reference consumer CI evaluates.
 
 ```sh
-# apply after a change in nix/darwin/
-sudo darwin-rebuild switch --flake "path:$HOME/dotfiles/nix/darwin#MMBP"
+# apply on the Mac (the flake init wrote; never nix/darwin, that is CI's placeholder consumer)
+sudo darwin-rebuild switch --flake "path:$HOME/.config/dotfiles#default"
 
-# update nixpkgs and nix-darwin
-nix flake update --flake path:nix/darwin
+# update dotfiles, nixpkgs and nix-darwin
+nix flake update --flake "path:$HOME/.config/dotfiles"
 ```
+
+Homebrew cleanup is off (`cleanup = "none"`) until the chezmoi path is removed: the first switch adds the casks but uninstalls nothing.
 
 First switch on a Mac that has Nix from the official installer: nix-darwin refuses to overwrite files it doesn't recognise (`/etc/nix/nix.conf`, `/etc/bashrc`, `/etc/zshrc`, `/etc/pam.d/sudo_local`, `/etc/ssh/ssh_known_hosts`, …). Move each one it names to `<file>.before-nix-darwin`, then run the bootstrap with the flake features on the command line, since the moved `nix.conf` had them:
 
 ```sh
-sudo nix --extra-experimental-features 'nix-command flakes' run nix-darwin -- switch --flake "path:$HOME/dotfiles/nix/darwin#MMBP"
+sudo nix --extra-experimental-features 'nix-command flakes' run nix-darwin -- switch --flake "path:$HOME/.config/dotfiles#default"
 ```
 
 ## Making changes afterward

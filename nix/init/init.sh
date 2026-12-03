@@ -88,6 +88,11 @@ chmod u+w "$dir/flake.nix"
   echo "  homeDirectory = $(nixstr "$HOME");"
   echo "  profile       = $(nixstr "$profile");"
   echo "  sourceDir     = $(nixstr "$source_dir");"
+  # NixOS-WSL: keep the release the distro was installed with.
+  if [ "$platform" = wsl ]; then
+    sv="$( (nixos-version 2>/dev/null || true) | cut -c1-5)"
+    echo "  stateVersion  = $(nixstr "${sv:-26.05}");"
+  fi
   echo "  git = {"
   for id in "${ids[@]}"; do
     echo "    $id = { name = $(nixstr "${git[$id.name]}"); email = $(nixstr "${git[$id.email]}"); };"
@@ -96,8 +101,10 @@ chmod u+w "$dir/flake.nix"
   echo "}"
 } >"$dir/identity.nix"
 
-if [ ! -e "$dir/local.nix" ]; then
-  [ -z "$ca_cert" ] || cp "$ca_cert" "$dir/ca.pem"
+[ -z "$ca_cert" ] || cp "$ca_cert" "$dir/ca.pem"
+if [ -e "$dir/local.nix" ]; then
+  [ -z "$ca_cert$proxy" ] || echo "local.nix is kept as it is: add security.pki.certificateFiles = [ ./ca.pem ]; and networking.proxy.default there yourself."
+else
   {
     echo "# Your additions: home-manager options under home, NixOS options under system."
     echo "{"
@@ -111,6 +118,7 @@ if [ ! -e "$dir/local.nix" ]; then
 fi
 
 [ -d "$source_dir" ] || echo "Clone the dotfiles first: git clone https://github.com/MikesterFH/dotfiles $source_dir"
+[ "$platform" = darwin ] && echo "Homebrew: undeclared casks and formulae are kept (cleanup = none); the GUI apps become declared casks. Run 'brew bundle dump' first if you want a record."
 echo "Then run:"
 case "$platform" in
   darwin) echo "  sudo darwin-rebuild switch --flake path:$dir#default" ;;

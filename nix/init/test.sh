@@ -71,6 +71,27 @@ t "darwin: flake has darwinConfigurations.default" 'grep -q "darwinConfiguration
 t "darwin: system is a darwin platform" 'grep -q -- "-darwin\"" "$d/identity.nix"'
 t "darwin: last line is darwin-rebuild switch" 'tail -1 "$tmp/darwin.out" | grep -q "sudo darwin-rebuild switch --flake path:$d#default"'
 
+# --force with an existing local.nix: cert still copied, user told to wire it in
+d="$tmp/wsl"
+rm -f "$d/ca.pem"
+bash "$init" --platform wsl --profile dev --dir "$d" --source-dir /src/dotfiles "${ids_dev[@]}" \
+  --ca-cert "$tmp/corp.pem" --force </dev/null >"$tmp/wslforce.out" 2>&1
+t "wsl --force: cert copied even though local.nix exists" 'cmp -s "$tmp/corp.pem" "$d/ca.pem"'
+t "wsl --force: warns that local.nix is kept" 'grep -q "local.nix" "$tmp/wslforce.out" && grep -q "certificateFiles" "$tmp/wslforce.out"'
+t "wsl: GUI Applications off (they run on the Windows host)" 'grep -q "gui = false" "$d/flake.nix"'
+
+# NixOS-WSL keeps the running system's stateVersion
+mkdir -p "$tmp/bin"; printf '#!/bin/sh\necho "24.11.20250101.abcdef (Vicuna)"\n' >"$tmp/bin/nixos-version"; chmod +x "$tmp/bin/nixos-version"
+PATH="$tmp/bin:$PATH" bash "$init" --platform wsl --profile dev --dir "$tmp/sv" --source-dir /src/dotfiles "${ids_dev[@]}" </dev/null >/dev/null 2>&1
+t "wsl: stateVersion taken from nixos-version" 'grep -q "stateVersion *= *\"24.11\"" "$tmp/sv/identity.nix"'
+
+printf '#!/bin/sh\nexit 1\n' >"$tmp/bin/nixos-version"
+PATH="$tmp/bin:$PATH" bash "$init" --platform wsl --profile dev --dir "$tmp/sv2" --source-dir /src/dotfiles "${ids_dev[@]}" </dev/null >/dev/null 2>&1
+t "wsl: failing nixos-version falls back to 26.05" 'grep -q "stateVersion *= *\"26.05\"" "$tmp/sv2/identity.nix" && [ -f "$tmp/sv2/local.nix" ]'
+
+# darwin: the first switch must not silently uninstall Homebrew formulae
+t "darwin: init warns about Homebrew before the switch" 'grep -qi "homebrew" "$tmp/darwin.out"'
+
 if command -v nix >/dev/null; then
   for f in personal/identity.nix dev/identity.nix esc/identity.nix wsl/local.nix wsl/flake.nix personal/flake.nix darwin/flake.nix; do
     t "nix parses $f" 'nix-instantiate --parse "$tmp/$f" >/dev/null 2>&1'

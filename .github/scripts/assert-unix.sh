@@ -346,6 +346,20 @@ if [ "$mode" = nix ]; then
     esac
     assert_file ".config/tmux/plugins/tpm/tpm"
     assert_file ".oh-my-zsh/oh-my-zsh.sh"
+    # Nix plugins are read-only; tmux-which-key must keep its config in XDG.
+    if grep -qx "set -g @tmux-which-key-xdg-enable 1" "$dest/.config/tmux/tmux.conf" 2>/dev/null; then
+        ok "tmux-which-key uses its XDG config"
+    else
+        bad "tmux.conf lacks set -g @tmux-which-key-xdg-enable 1"
+    fi
+    # LazyVim reads lazyvim.json straight from the clone (no create_ prefix there).
+    if [ -f "$repo/home/dot_config/nvim/lazyvim.json" ] && [ ! -e "$repo/home/dot_config/nvim/create_lazyvim.json" ]; then
+        ok "nvim/lazyvim.json is readable from the clone"
+    else
+        bad "home/dot_config/nvim/lazyvim.json missing (LazyVim extras lost on Nix)"
+    fi
+    # Owned empty, so a leftover chezmoi mise config cannot shadow Nix's tools.
+    assert_file ".config/mise/config.toml"
 fi
 
 # Yazi uses the XDG config path on macOS/Linux.

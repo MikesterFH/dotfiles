@@ -30,7 +30,7 @@
             nixpkgs.hostPlatform = id.system;
             wsl.enable = true;
             wsl.defaultUser = id.username;
-            system.stateVersion = "26.05";
+            system.stateVersion = id.stateVersion;
           }
         ];
       };
@@ -42,7 +42,8 @@
           (local.home or { })
           {
             home = { inherit (id) username homeDirectory; stateVersion = "26.05"; };
-            dotfiles = { enable = true; inherit (id) profile sourceDir git; };
+            # GUI Applications run on the Windows host.
+            dotfiles = { enable = true; gui = false; inherit (id) profile sourceDir git; };
           }
         ];
       };

@@ -13,3 +13,5 @@
 **Update (2026-12-03):** the `dev` Profile is supported: `dotfiles.git.client` (required for `dev`), `dotfiles.git.personal` only for `personal`/`dev-server`, following ADR 0004. Templates render with `.chezmoi.os` set to the host OS (`darwin`/`linux`) even when built elsewhere.
 
 **Update (2026-12-03):** superseded in part by ADR 0028 (Nix on macOS/Linux/WSL, native Windows GUI-only).
+
+**Update (2026-12-03, ADR 0028):** consumers now need a clone of this repo at `dotfiles.sourceDir` (default `~/dotfiles`): `~/.config/nvim` links into it, and activation fails with a message naming the option when it is missing.

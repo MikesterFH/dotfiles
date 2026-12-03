@@ -25,7 +25,7 @@ let
   # platforms exclude the host (aerospace off macOS) is skipped.
   # On macOS GUI Applications are Homebrew casks (nix/darwin/homebrew.nix).
   applications = lib.filter (a: a ? nix && lib.elem cfg.profile a.profiles
-      && !(host.isDarwin && (a.kind or "") == "gui"))
+      && !((host.isDarwin || !cfg.gui) && (a.kind or "") == "gui"))
     (builtins.fromTOML (builtins.readFile "${home}/.chezmoidata/applications.toml")).application;
 
   flakeInputs = { inherit hunk; };
@@ -136,6 +136,11 @@ in {
     git.work     = lib.mkOption { type = identity; description = "Work identity (every Profile)."; };
     git.personal = lib.mkOption { type = lib.types.nullOr identity; default = null; description = "Personal identity (personal, dev-server)."; };
     git.client   = lib.mkOption { type = lib.types.nullOr identity; default = null; description = "Client identity (dev)."; };
+    gui          = lib.mkOption {
+      type        = lib.types.bool;
+      default     = true;
+      description = "Install the Profile's GUI Applications; false on WSL, where they run on the Windows host.";
+    };
     sourceDir    = lib.mkOption {
       type        = lib.types.str;
       default     = "${config.home.homeDirectory}/dotfiles";
@@ -175,6 +180,14 @@ in {
     # home-manager's generated one would have to be written through it.
     xdg.configFile."nvim/init.lua".enable = lib.mkForce false;
 
+    # The writable nvim link needs the clone; say so instead of leaving it dangling.
+    home.activation.dotfilesSourceDir = lib.hm.dag.entryBefore [ "checkLinkTargets" ] ''
+      if [ ! -d ${lib.escapeShellArg "${cfg.sourceDir}/home/dot_config/nvim"} ]; then
+        echo "dotfiles.sourceDir=${cfg.sourceDir} has no home/dot_config/nvim; clone the repo there or set dotfiles.sourceDir" >&2
+        exit 1
+      fi
+    '';
+
     # Nerd Font from home.packages becomes visible to fontconfig.
     fonts.fontconfig.enable = host.isLinux && installs "jetbrains-mono-nerd-font";
 
@@ -193,6 +206,9 @@ in {
       ".config/yazi/plugins/git.yazi".source   = "${yazi-plugins}/git.yazi";
       ".config/yazi/plugins/piper.yazi".source = "${yazi-plugins}/piper.yazi";
       ".config/tmux/plugins/tpm".source = tpm;
+      # Empty and owned, so a mise config left by chezmoi cannot put mise's
+      # tools ahead of Nix's on PATH (bashrc/zshrc still run `mise activate`).
+      ".config/mise/config.toml".text = "";
     } // lib.mapAttrs' (dir: attr: lib.nameValuePair ".config/tmux/plugins/${dir}" { source = tmuxPluginDir attr; }) tmuxPlugins
       // lib.optionalAttrs host.isDarwin { "Library" = linkRendered "Library"; };
   };

@@ -180,6 +180,13 @@ Assert-FileExists ".config\git\hooks\run-repo-hook"
 # Rendered git config: autocrlf must be "true", never "input"
 $gitConfigPath = Join-Path $Dest ".config\git\config"
 if (Test-Path -Path $gitConfigPath -PathType Leaf) {
+    # nvim and delta live in WSL, not on native Windows (ADR 0028)
+    if ((Get-Content -Path $gitConfigPath -Raw) -match '(?m)^\s*(editor\s*=\s*nvim|pager\s*=\s*delta|diffFilter\s*=\s*delta)') {
+        Write-Host "[FAIL] git config: references nvim or delta, which native Windows does not have"
+        $script:failed = $true
+    } else {
+        Write-Host "[OK]   git config: no nvim/delta on native Windows"
+    }
     $gitConfig = Get-Content -Path $gitConfigPath -Raw
     if ($gitConfig -match '(?m)^\s*autocrlf\s*=\s*true\s*$') {
         Write-Host "[OK]   git config: autocrlf = true"

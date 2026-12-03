@@ -22,8 +22,9 @@ in {
       enable = true;
       casks  = map (a: lib.removePrefix "cask:" a.brew) apps;
       taps   = lib.unique (lib.concatMap (a: lib.optional (a ? brew_tap) a.brew_tap) apps);
-      # "uninstall", not "zap": undeclared casks go, their app data stays.
-      onActivation.cleanup = "uninstall";
+      # "none" until the chezmoi path is gone (plan Task 8): a cleanup would
+      # also uninstall every formula the Brewfile and the user installed.
+      onActivation.cleanup = "none";
     };
   };
 }
