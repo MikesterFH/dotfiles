@@ -7,3 +7,5 @@
 **Consequences:** such a tool updates with `mise upgrade`, not `winget upgrade`. If it later gets a winget package, it moves into the winget manifest and out of `$windowsViaMise`. On Windows on ARM, hunk is left out of the mise config, since its release has no windows/arm64 build and one tool mise can't install fails the whole `mise install`.
 
 **Update:** superseded by ADR 0023: on Windows every CLI tool with a mise backend comes from mise, not only those without a winget package; `$windowsViaMise` becomes OS/arch data in `applications.toml`.
+
+**Update (2026-12-03):** superseded in part by ADR 0028 (Nix on macOS/Linux/WSL, native Windows GUI-only).

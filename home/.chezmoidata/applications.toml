@@ -76,7 +76,6 @@ mise     = "aqua:neovim/neovim"
 version  = "0.12.6"
 nix      = { module = "programs.neovim" }
 
-# No Windows build: psmux, a Bootstrap Package, stands in (ADR 0005).
 # tmux-builds ships static binaries (tmux itself publishes source only).
 [[application]]
 name     = "tmux"

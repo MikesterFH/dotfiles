@@ -12,8 +12,7 @@
 # tmux.conf sha256: {{ include "dot_config/tmux/tmux.conf" | sha256sum }}
 #
 # Sorts after the mise-tools script, which installs tmux
-# (docs/adr/0023-applications-from-one-data-file.md). macOS/Linux only; Windows' psmux has its own plugin
-# manager, set up by hand (see README).
+# (docs/adr/0023-applications-from-one-data-file.md). macOS/Linux only.
 # =============================================================================
 set -euo pipefail
 
