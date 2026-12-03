@@ -165,7 +165,7 @@ Only after the user confirms MMBP and one WSL client ran on Nix for a while (spe
 - [ ] **Step 3:** Delete/edit as listed.
 - [ ] **Step 4:** Commit `dotfiles: drop the chezmoi install path on Nix-managed Targets`.
 
-### Task 9 (gated): Wire in agentbox
+### Task 9: Wire in agentbox (done; harness choice in identity.nix, see ADR 0028 update)
 
 Only once agentbox (`docs/superpowers/specs/2026-12-03-agentbox-design.md`) has a release; it gets its own plan.
 

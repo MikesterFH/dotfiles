@@ -7,6 +7,7 @@ set -euo pipefail
 
 templates="${DOTFILES_INIT_TEMPLATES:-$(cd "$(dirname "$0")" && pwd)/templates}"
 dir="$HOME/.config/dotfiles" source_dir="" profile="" platform="" ca_cert="" proxy="" force=0
+harnesses="" default_harness="" agentbox_backend=""
 declare -A git=()
 
 die() { echo "init: $*" >&2; exit 1; }
@@ -14,7 +15,10 @@ usage() {
   cat <<USAGE
 usage: init [--profile personal|dev|dev-server] [--git-<id>-name N --git-<id>-email E]...
             [--source-dir DIR] [--ca-cert FILE] [--proxy URL] [--dir DIR] [--force]
-<id> is personal, work or client. Missing values are asked for on a terminal.
+            [--harness H]... [--default-harness H] [--agentbox-backend microvm|bwrap]
+<id> is personal, work or client. H is claude-code, pi, copilot or opencode: run
+those AI agents isolated with agentbox (Linux/WSL).
+Missing values are asked for on a terminal.
 USAGE
 }
 
@@ -28,6 +32,9 @@ while [ $# -gt 0 ]; do
     --proxy)      proxy="$2"; shift 2 ;;
     --dir)        dir="$2"; shift 2 ;;
     --platform)   platform="$2"; shift 2 ;;  # home | wsl | darwin; detected when absent
+    --harness)    harnesses="${harnesses:+$harnesses }$2"; shift 2 ;;
+    --default-harness)  default_harness="$2"; shift 2 ;;
+    --agentbox-backend) agentbox_backend="$2"; shift 2 ;;
     --force)      force=1; shift ;;
     -h|--help)    usage; exit 0 ;;
     *)            usage >&2; die "unknown argument: $1" ;;
@@ -70,6 +77,23 @@ done
 ask source_dir --source-dir "Clone of the dotfiles" "$HOME/dotfiles"
 case "$source_dir" in /*) ;; *) die "--source-dir must be absolute, got '$source_dir'" ;; esac
 
+# agentbox: isolated AI agent sessions. Optional.
+[ -n "$harnesses" ] || [ ! -t 0 ] || [ "$platform" = darwin ] || \
+  read -r -p "AI harnesses for agentbox (claude-code pi copilot opencode, space-separated; empty for none): " harnesses
+if [ -n "$harnesses" ]; then
+  [ "$platform" != darwin ] || die "agentbox has no macOS backend yet; drop --harness on the Mac"
+  for h in $harnesses; do
+    case "$h" in claude-code|pi|copilot|opencode) ;; *) die "unknown harness '$h', allowed: claude-code, pi, copilot, opencode" ;; esac
+  done
+  set -- $harnesses
+  [ "$#" -eq 1 ] && default_harness="${default_harness:-$1}"
+  ask default_harness --default-harness "Default harness" "$1"
+  case " $harnesses " in *" $default_harness "*) ;; *) die "--default-harness $default_harness is not one of: $harnesses" ;; esac
+  # microVM needs KVM; without it bwrap, never a silent fallback inside agentbox itself.
+  [ -n "$agentbox_backend" ] || { [ -w /dev/kvm ] && agentbox_backend=microvm || agentbox_backend=bwrap; }
+  case "$agentbox_backend" in microvm|bwrap) ;; *) die "--agentbox-backend must be microvm or bwrap" ;; esac
+fi
+
 if [ -e "$dir/flake.nix" ] && [ "$force" -ne 1 ]; then
   die "$dir already set up; rerun with --force to rewrite flake.nix and identity.nix (local.nix is kept)"
 fi
@@ -92,6 +116,15 @@ chmod u+w "$dir/flake.nix"
   if [ "$platform" = wsl ]; then
     sv="$( (nixos-version 2>/dev/null || true) | cut -c1-5)"
     echo "  stateVersion  = $(nixstr "${sv:-26.05}");"
+  fi
+  if [ -n "$harnesses" ]; then
+    echo "  agentbox = {"
+    printf '    harnesses      = [' ; for h in $harnesses; do printf ' %s' "$(nixstr "$h")"; done; echo ' ];'
+    echo "    defaultHarness = $(nixstr "$default_harness");"
+    echo "    defaultBackend = $(nixstr "$agentbox_backend");"
+    echo "  };"
+  else
+    echo "  agentbox      = null;"
   fi
   echo "  git = {"
   for id in "${ids[@]}"; do
@@ -119,6 +152,11 @@ fi
 
 [ -d "$source_dir" ] || echo "Clone the dotfiles first: git clone https://github.com/MikesterFH/dotfiles $source_dir"
 [ "$platform" = darwin ] && echo "Homebrew: undeclared casks and formulae are kept (cleanup = none); the GUI apps become declared casks. Run 'brew bundle dump' first if you want a record."
+if [ -n "$harnesses" ]; then
+  case " $harnesses " in *" claude-code "*) echo "  once after the switch: claude setup-token | agentbox login anthropic" ;; esac
+  case " $harnesses " in *" copilot "*|*" pi "*|*" opencode "*) echo "  once after the switch: agentbox login github-copilot < pat.txt   (fine-grained PAT, only \"Copilot Requests\")" ;; esac
+  [ "$agentbox_backend" = microvm ] || echo "  backend bwrap: no /dev/kvm here (enable nested virtualisation for microvm)"
+fi
 echo "Then run:"
 case "$platform" in
   darwin) echo "  sudo darwin-rebuild switch --flake path:$dir#default" ;;

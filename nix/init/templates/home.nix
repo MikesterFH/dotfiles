@@ -21,6 +21,9 @@
         modules = [
           dotfiles.homeManagerModules.default
           (local.home or { })
+          # init --harness: isolated AI agents (agentbox, imported by the dotfiles module)
+          { programs.agentbox = nixpkgs.lib.mkIf ((id.agentbox or null) != null) {
+              enable = true; inherit (id.agentbox) harnesses defaultHarness defaultBackend; }; }
           {
             home = { inherit (id) username homeDirectory; stateVersion = "26.05"; };
             dotfiles = { enable = true; inherit (id) profile sourceDir git; };

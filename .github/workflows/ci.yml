@@ -155,6 +155,16 @@ jobs:
           nix build --no-link --override-input dotfiles "path:$GITHUB_WORKSPACE" \
             "path:$dir#homeConfigurations.default.activationPackage" \
             "path:$dir#nixosConfigurations.wsl.config.system.build.toplevel"
+          # With harnesses: evaluate only (agentbox builds and tests itself), and
+          # check the host config it gets.
+          dir=$(mktemp -d)/dotfiles
+          nix run "path:$GITHUB_WORKSPACE#init" -- --platform home --profile dev --dir "$dir" \
+            --source-dir "$HOME/dotfiles" --git-work-name W --git-work-email w@example.com \
+            --git-client-name C --git-client-email c@example.com \
+            --harness claude-code --harness copilot --agentbox-backend bwrap
+          nix eval --raw --override-input dotfiles "path:$GITHUB_WORKSPACE" \
+            "path:$dir#homeConfigurations.default.config.xdg.configFile.\"agentbox/config.json\".text" \
+            | grep -q '"defaultHarness":"claude-code"'
 
       - name: Nix setup regression checks
         run: .github/scripts/check-nix-setup.sh

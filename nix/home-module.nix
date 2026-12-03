@@ -4,7 +4,7 @@
 # linked from home/, templates (*.tmpl) are rendered at build time by
 # `chezmoi execute-template` with the data `chezmoi init` would produce for the
 # Profile. chezmoi never runs on the host.
-{ self, hunk, yazi-plugins, nixpkgs-unstable }:
+{ self, hunk, yazi-plugins, nixpkgs-unstable, agentbox }:
 { config, lib, pkgs, ... }:
 let
   cfg  = config.dotfiles;
@@ -108,6 +108,9 @@ let
   tmuxPluginDir = attr: let p = set.tmuxPlugins.${attr}; in "${p}/share/tmux-plugins/${p.pluginName}";
   linkRendered = path: { source = "${rendered}/${path}"; recursive = true; };
 in {
+  # programs.agentbox, off until a host enables it (init --harness, ADR 0028).
+  imports = [ agentbox.homeManagerModules.default ];
+
   options.dotfiles = {
     enable  = lib.mkEnableOption "these dotfiles, installed the Nix way";
     profile = lib.mkOption {
