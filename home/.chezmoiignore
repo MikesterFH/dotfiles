@@ -38,6 +38,13 @@ Documents
 .config/homebrew
 .config/winget
 {{ else if eq .chezmoi.os "windows" }}
+.config/tmux
+.config/mise
+.config/nvim
+.config/yazi
+.config/hunk
+.config/starship.toml
+AppData/Roaming/helix
 Library
 .config/aerospace
 .config/cheatsheet

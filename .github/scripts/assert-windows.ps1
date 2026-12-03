@@ -34,27 +34,6 @@ if ($apps.Count -eq 0) {
     Write-Error "could not read Applications for profile $MachineProfile from applications.toml"
     exit 1
 }
-$arch = switch ([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture) {
-    "Arm64" { "arm64" }
-    default { "amd64" }
-}
-# True when mise installs the Application on Windows/$arch
-function Test-ViaMise {
-    param($App)
-    if (-not $App.mise) { return $false }
-    $osOk = (-not $App.mise_os) -or ($App.mise_os -contains "windows")
-    $archOk = (-not $App.mise_arch) -or (-not $App.mise_arch.windows) -or ($App.mise_arch.windows -contains $arch)
-    return ($osOk -and $archOk)
-}
-# Mise keys mise installs on Windows/$arch (Installed) or skips there
-function Get-MiseTools {
-    param([bool]$Installed)
-    foreach ($app in $apps) {
-        if (-not $app.mise -or $app.kind -eq "runtime") { continue }
-        if ((Test-ViaMise $app) -eq $Installed) { $app.mise }
-    }
-}
-
 function Assert-FileExists {
     param([string]$RelativePath)
     $path = Join-Path $Dest $RelativePath
@@ -89,99 +68,13 @@ Assert-Absent ".local"
 Assert-Absent ".oh-my-zsh"
 Assert-Absent ".config\aerospace"
 Assert-Absent ".config\cheatsheet"
-Assert-FileExists ".psmux.conf"
-
-$psmuxConfig = Get-Content -LiteralPath (Join-Path $Dest ".psmux.conf") -Raw -ErrorAction SilentlyContinue
-if ($psmuxConfig -notmatch 'source-file ~/\.psmux\.conf' -or
-    $psmuxConfig -notmatch 'bind-key -n C-h if-shell' -or
-    $psmuxConfig -match 'psmux-battery|@\{?battery_display|psmux-vim-navigator') {
-    Write-Host "[FAIL] psmux config: reload, Neovim navigation, or removed plugin expectations violated"
-    $script:failed = $true
-} else {
-    Write-Host "[OK]   psmux config: dedicated reload, Neovim navigation, no battery or navigator poller"
+# Native Windows is GUI-only (docs/superpowers/specs/2026-12-03-nix-everywhere-design.md):
+# the CLI tools and their configs live in WSL, so none of them land here.
+foreach ($path in @(".psmux.conf", ".config\tmux", ".config\mise", ".config\nvim",
+        "AppData\Local\nvim", "AppData\Local\nvim-data", ".config\yazi", "AppData\Roaming\yazi",
+        "AppData\Roaming\helix", ".config\helix", ".config\hunk", ".config\starship.toml")) {
+    Assert-Absent $path
 }
-
-# tmux config IS deployed on Windows, unconditional across every profile —
-# psmux reads the same tmux.conf, see
-# docs/adr/0005-psmux-for-windows-tmux-parity.md
-Assert-FileExists ".config\tmux\tmux.conf"
-
-# German spell files for nvim, pulled in by .chezmoiexternal.toml.tmpl, see
-# docs/adr/0010-nvim-spell-files-as-chezmoi-externals.md
-Assert-FileExists "AppData\Local\nvim-data\site\spell\de.utf-8.spl"
-Assert-FileExists "AppData\Local\nvim-data\site\spell\de.utf-8.sug"
-
-# Global mise tools and their lockfile, see
-# docs/adr/0023-applications-from-one-data-file.md
-Assert-FileExists ".config\mise\config.toml"
-Assert-FileExists ".config\mise\mise.lock"
-$miseConfigPath = Join-Path $Dest ".config\mise\config.toml"
-$miseConfig = if (Test-Path -Path $miseConfigPath -PathType Leaf) { Get-Content -Path $miseConfigPath } else { @() }
-# Every Application mise installs on Windows/$arch is present, every one it
-# skips here is absent (docs/adr/0017-windows-cli-tools-without-winget-via-mise.md,
-# docs/adr/0023-applications-from-one-data-file.md).
-foreach ($tool in Get-MiseTools -Installed $true) {
-    if ($miseConfig | Where-Object { $_.StartsWith("""$tool"" = ") }) {
-        Write-Host "[OK]   mise config: $tool present"
-    } else {
-        Write-Host "[FAIL] mise config: $tool missing"
-        $script:failed = $true
-    }
-}
-foreach ($tool in Get-MiseTools -Installed $false) {
-    if ($miseConfig | Where-Object { $_.StartsWith("""$tool""") }) {
-        Write-Host "[FAIL] mise config: $tool should not be installed by mise on windows/$arch"
-        $script:failed = $true
-    }
-}
-# Spot checks independent of the data file: the CLI tools come from mise on
-# Windows too (ADR 0023); tmux has no Windows build (psmux stands in) and
-# hunk none for Windows on ARM.
-foreach ($tool in @("aqua:sxyazi/yazi", "aqua:BurntSushi/ripgrep", "aqua:dandavison/delta")) {
-    if ($miseConfig | Where-Object { $_.StartsWith("""$tool"" = ") }) {
-        Write-Host "[OK]   mise config (spot check): $tool present"
-    } else {
-        Write-Host "[FAIL] mise config (spot check): $tool missing"
-        $script:failed = $true
-    }
-}
-$absentTools = @("tmux")
-if ($arch -eq "arm64") { $absentTools += "hunk" }
-foreach ($tool in $absentTools) {
-    if ($miseConfig | Where-Object { $_ -match "^""[^""]*$tool" }) {
-        Write-Host "[FAIL] mise config (spot check): $tool should not be installed by mise on windows/$arch"
-        $script:failed = $true
-    } else {
-        Write-Host "[OK]   mise config (spot check): no $tool on windows/$arch"
-    }
-}
-# mermaid-cli was removed (ADR 0019 update, issue #34): its npm install
-# fails mise's trust policy and with it the whole `mise install`
-if ((Test-Path -Path $miseConfigPath -PathType Leaf) -and (Select-String -Path $miseConfigPath -Pattern '^"npm:' -Quiet)) {
-    Write-Host "[FAIL] mise config: npm: entry present (mermaid-cli was removed)"
-    $script:failed = $true
-} else {
-    Write-Host "[OK]   mise config: no npm: entries"
-}
-# Neovim and the tree-sitter CLI come from mise on every OS, pinned to an
-# exact version so the shared lazy-lock.json fits, see
-# docs/adr/0013-neovim-pinned-via-mise.md
-foreach ($tool in @("neovim/neovim", "tree-sitter/tree-sitter")) {
-    $pattern = '^"aqua:' + [regex]::Escape($tool) + '" = "\d+\.\d+\.\d+"$'
-    if ((Test-Path -Path $miseConfigPath -PathType Leaf) -and (Select-String -Path $miseConfigPath -Pattern $pattern -Quiet)) {
-        Write-Host "[OK]   mise config: aqua:$tool pinned"
-    } else {
-        Write-Host "[FAIL] mise config: aqua:$tool missing or not pinned to an exact version"
-        $script:failed = $true
-    }
-}
-
-# helix reads AppData\Roaming\helix on Windows; hunk reads ~/.config/hunk
-# on every OS
-Assert-FileExists "AppData\Roaming\helix\config.toml"
-Assert-FileExists "AppData\Roaming\helix\languages.toml"
-Assert-Absent ".config\helix"
-Assert-FileExists ".config\hunk\config.toml"
 
 # PowerShell profile, Windows-only, unconditional across every profile
 Assert-FileExists ".config\powershell\profile.ps1"
@@ -234,16 +127,15 @@ Assert-Absent ".config\apt-packages.txt"
 # Windows Application manifest (winget), see
 # docs/adr/0006-application-category-and-profile-manifests.md: one package
 # entry per app in the Profile's Application list that has a winget package
-# ID (iterm2 doesn't, so never expected here). dev-server gets CLI tools only.
+# ID and is a GUI app (iterm2 has none, so never expected here). dev-server gets none.
 $wingetManifestPath = Join-Path $Dest ".config\winget\packages.json"
 Assert-FileExists ".config\winget\packages.json"
 if (Test-Path -Path $wingetManifestPath -PathType Leaf) {
     $wingetManifest = Get-Content -Path $wingetManifestPath -Raw | ConvertFrom-Json
     $packageIds = @($wingetManifest.Sources[0].Packages | ForEach-Object { $_.PackageIdentifier })
-    $expectedIds = @($apps | Where-Object { $_.winget -and -not (Test-ViaMise $_) } | ForEach-Object { $_.winget })
-    # Spot checks independent of the data file: ImageMagick stays on winget
-    # (conda build unverified on Windows), the mise tools are gone from it
-    $spotIds = @("ImageMagick.ImageMagick")
+    $expectedIds = @($apps | Where-Object { $_.winget -and $_.kind -eq "gui" } | ForEach-Object { $_.winget })
+    # Spot checks independent of the data file: GUI apps present, CLI tools gone
+    $spotIds = @()
     if ($MachineProfile -ne "dev-server") { $spotIds += "Microsoft.WindowsTerminal", "glzr-io.glazewm", "glzr-io.zebar" }
     foreach ($id in $spotIds) {
         if ($packageIds -contains $id) {
@@ -253,9 +145,9 @@ if (Test-Path -Path $wingetManifestPath -PathType Leaf) {
             $script:failed = $true
         }
     }
-    foreach ($id in @("sxyazi.yazi", "BurntSushi.ripgrep.MSVC", "dandavison.delta")) {
+    foreach ($id in @("sxyazi.yazi", "BurntSushi.ripgrep.MSVC", "dandavison.delta", "ImageMagick.ImageMagick")) {
         if ($packageIds -contains $id) {
-            Write-Host "[FAIL] winget manifest (spot check): $id should come from mise"
+            Write-Host "[FAIL] winget manifest (spot check): $id is a CLI tool, those live in WSL"
             $script:failed = $true
         } else {
             Write-Host "[OK]   winget manifest (spot check): no $id"
@@ -279,12 +171,6 @@ if (Test-Path -Path $wingetManifestPath -PathType Leaf) {
         $script:failed = $true
     }
 }
-
-# Yazi reads ~/.config/yazi on Windows too (YAZI_CONFIG_HOME, set by the
-# run_after_set-yazi-env-windows script); no separate AppData copy.
-Assert-FileExists ".config\yazi\yazi.toml"
-Assert-FileExists ".config\yazi\package.toml"
-Assert-Absent "AppData\Roaming\yazi"
 
 # Global git hooks (docs/adr/0009-global-git-hooks.md): agent-trailer
 # filter plus the pass-through to each repo's own hooks.

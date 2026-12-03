@@ -19,7 +19,8 @@
 #   brew_tap   third-party tap the cask comes from, trusted for that cask only
 #              (docs/adr/0018-aerospace-and-trusted-taps.md)
 #   apt        Debian/apt package
-#   winget     winget package identifier
+#   winget     winget package identifier; native Windows installs only kind = "gui"
+#              (its CLI tools live in WSL)
 #   nix        for the home-manager module (nix/home-module.nix, ADR 0021): a
 #              nixpkgs attribute path, a list of them, { flake = "<input>" }
 #              for a flake input's default package, or { module = "<option>" }
@@ -56,7 +57,6 @@ profiles  = ["personal", "dev", "dev-server"]
 mise      = "aqua:dandavison/delta"
 mise_arch = { darwin = ["arm64"] }
 brew      = "git-delta"
-winget    = "dandavison.delta"
 nix       = "delta"
 
 [[application]]
@@ -65,7 +65,6 @@ kind     = "cli"
 profiles = ["personal", "dev", "dev-server"]
 mise     = "aqua:starship/starship"
 brew     = "starship"
-winget   = "Starship.Starship"
 nix      = "starship"
 
 # Pinned on every OS: nvim/lazy-lock.json only fits one Neovim (ADR 0013).
@@ -95,7 +94,6 @@ kind     = "cli"
 profiles = ["personal", "dev", "dev-server"]
 mise     = "aqua:junegunn/fzf"
 brew     = "fzf"
-winget   = "junegunn.fzf"
 nix      = "fzf"
 
 [[application]]
@@ -104,7 +102,6 @@ kind     = "cli"
 profiles = ["personal", "dev", "dev-server"]
 mise     = "aqua:ajeetdsouza/zoxide"
 brew     = "zoxide"
-winget   = "ajeetdsouza.zoxide"
 nix      = "zoxide"
 
 [[application]]
@@ -113,7 +110,6 @@ kind     = "cli"
 profiles = ["personal", "dev", "dev-server"]
 mise     = "aqua:sxyazi/yazi"
 brew     = "yazi"
-winget   = "sxyazi.yazi"
 nix      = "yazi"
 
 [[application]]
@@ -122,7 +118,6 @@ kind     = "cli"
 profiles = ["personal", "dev", "dev-server"]
 mise     = "aqua:charmbracelet/glow"
 brew     = "glow"
-winget   = "charmbracelet.glow"
 nix      = "glow"
 
 [[application]]
@@ -131,7 +126,6 @@ kind     = "cli"
 profiles = ["personal", "dev", "dev-server"]
 mise     = "aqua:sharkdp/bat"
 brew     = "bat"
-winget   = "sharkdp.bat"
 nix      = "bat"
 
 [[application]]
@@ -140,7 +134,6 @@ kind     = "cli"
 profiles = ["personal", "dev", "dev-server"]
 mise     = "aqua:jesseduffield/lazygit"
 brew     = "lazygit"
-winget   = "JesseDuffield.lazygit"
 nix      = "lazygit"
 
 # Pinned with Neovim (ADR 0013): nvim-treesitter builds parsers with it.
@@ -158,7 +151,6 @@ kind     = "cli"
 profiles = ["personal", "dev", "dev-server"]
 mise     = "aqua:BurntSushi/ripgrep"
 brew     = "ripgrep"
-winget   = "BurntSushi.ripgrep.MSVC"
 nix      = "ripgrep"
 
 [[application]]
@@ -167,7 +159,6 @@ kind     = "cli"
 profiles = ["personal", "dev", "dev-server"]
 mise     = "aqua:sharkdp/fd"
 brew     = "fd"
-winget   = "sharkdp.fd"
 nix      = "fd"
 
 # macOS and Windows ship unzip/Expand-Archive.
@@ -185,7 +176,6 @@ profiles = ["personal", "dev", "dev-server"]
 mise     = "aqua:Kitware/CMake"
 brew     = "cmake"
 apt      = "cmake"
-winget   = "Kitware.CMake"
 nix      = "cmake"
 
 # cc/make: the Xcode Command Line Tools on macOS (Homebrew's own
@@ -209,7 +199,6 @@ mise      = "aqua:eza-community/eza"
 mise_os   = ["linux", "windows"]
 mise_arch = { windows = ["amd64"] }
 brew      = "eza"
-winget    = "eza-community.eza"
 nix       = "eza"
 
 # macOS ships zsh; no zsh on the Windows Target.
@@ -238,7 +227,6 @@ mise     = "aqua:ip7z/7zip"
 mise_os  = ["linux", "darwin"]
 brew     = "sevenzip"
 apt      = "7zip"
-winget   = "7zip.7zip"
 nix      = "_7zz"
 
 # conda backend: apt only ships ImageMagick 6, yazi needs 7's `magick`
@@ -251,7 +239,6 @@ profiles = ["personal", "dev", "dev-server"]
 mise     = "conda:imagemagick"
 mise_os  = ["linux", "darwin"]
 brew     = "imagemagick"
-winget   = "ImageMagick.ImageMagick"
 nix      = "imagemagick"
 
 [[application]]
@@ -260,7 +247,6 @@ kind     = "cli"
 profiles = ["personal", "dev", "dev-server"]
 brew     = "poppler"
 apt      = "poppler-utils"
-winget   = "oschwartz10612.Poppler"
 nix      = "poppler-utils"
 
 # Linux binaries for amd64 only and none for Windows; one tool mise can't
@@ -274,7 +260,6 @@ mise      = "aqua:linebender/resvg"
 mise_os   = ["linux", "darwin"]
 mise_arch = { linux = ["amd64"] }
 brew      = "resvg"
-winget    = "linebender.resvg"
 nix       = "resvg"
 
 [[application]]
@@ -284,7 +269,6 @@ profiles = ["personal", "dev", "dev-server"]
 mise     = "aqua:jqlang/jq"
 brew     = "jq"
 apt      = "jq"
-winget   = "jqlang.jq"
 nix      = "jq"
 
 [[application]]
@@ -293,7 +277,6 @@ kind     = "cli"
 profiles = ["personal", "dev", "dev-server"]
 brew     = "ffmpeg"
 apt      = "ffmpeg"
-winget   = "Gyan.FFmpeg"
 nix      = "ffmpeg"
 
 [[application]]
@@ -302,7 +285,6 @@ kind     = "cli"
 profiles = ["personal", "dev", "dev-server"]
 mise     = "aqua:astral-sh/uv"
 brew     = "uv"
-winget   = "astral-sh.uv"
 nix      = "uv"
 
 [[application]]
@@ -311,7 +293,6 @@ kind     = "cli"
 profiles = ["personal", "dev", "dev-server"]
 mise     = "aqua:helix-editor/helix"
 brew     = "helix"
-winget   = "Helix.Helix"
 nix      = "helix"
 
 # No winget package, so Windows on ARM goes without it (ADR 0017).
