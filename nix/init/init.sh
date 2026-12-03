@@ -15,9 +15,9 @@ usage() {
   cat <<USAGE
 usage: init [--profile personal|dev|dev-server] [--git-<id>-name N --git-<id>-email E]...
             [--source-dir DIR] [--ca-cert FILE] [--proxy URL] [--dir DIR] [--force]
-            [--harness H]... [--default-harness H] [--agentbox-backend microvm|bwrap]
+            [--harness H]... [--default-harness H] [--agentbox-backend microvm|bwrap|seatbelt]
 <id> is personal, work or client. H is claude-code, pi, copilot or opencode: run
-those AI agents isolated with agentbox (Linux/WSL).
+those AI agents isolated with agentbox.
 Missing values are asked for on a terminal.
 USAGE
 }
@@ -78,10 +78,9 @@ ask source_dir --source-dir "Clone of the dotfiles" "$HOME/dotfiles"
 case "$source_dir" in /*) ;; *) die "--source-dir must be absolute, got '$source_dir'" ;; esac
 
 # agentbox: isolated AI agent sessions. Optional.
-[ -n "$harnesses" ] || [ ! -t 0 ] || [ "$platform" = darwin ] || \
+[ -n "$harnesses" ] || [ ! -t 0 ] || \
   read -r -p "AI harnesses for agentbox (claude-code pi copilot opencode, space-separated; empty for none): " harnesses
 if [ -n "$harnesses" ]; then
-  [ "$platform" != darwin ] || die "agentbox has no macOS backend yet; drop --harness on the Mac"
   for h in $harnesses; do
     case "$h" in claude-code|pi|copilot|opencode) ;; *) die "unknown harness '$h', allowed: claude-code, pi, copilot, opencode" ;; esac
   done
@@ -89,9 +88,15 @@ if [ -n "$harnesses" ]; then
   [ "$#" -eq 1 ] && default_harness="${default_harness:-$1}"
   ask default_harness --default-harness "Default harness" "$1"
   case " $harnesses " in *" $default_harness "*) ;; *) die "--default-harness $default_harness is not one of: $harnesses" ;; esac
-  # microVM needs KVM; without it bwrap, never a silent fallback inside agentbox itself.
-  [ -n "$agentbox_backend" ] || { [ -w /dev/kvm ] && agentbox_backend=microvm || agentbox_backend=bwrap; }
-  case "$agentbox_backend" in microvm|bwrap) ;; *) die "--agentbox-backend must be microvm or bwrap" ;; esac
+  if [ "$platform" = darwin ]; then
+    # macOS has one backend (no microVM image for the Mac yet).
+    agentbox_backend="${agentbox_backend:-seatbelt}"
+    [ "$agentbox_backend" = seatbelt ] || die "--agentbox-backend on macOS must be seatbelt"
+  else
+    # microVM needs KVM; without it bwrap, never a silent fallback inside agentbox itself.
+    [ -n "$agentbox_backend" ] || { [ -w /dev/kvm ] && agentbox_backend=microvm || agentbox_backend=bwrap; }
+    case "$agentbox_backend" in microvm|bwrap) ;; *) die "--agentbox-backend must be microvm or bwrap (seatbelt is macOS only)" ;; esac
+  fi
 fi
 
 if [ -e "$dir/flake.nix" ] && [ "$force" -ne 1 ]; then
@@ -155,7 +160,7 @@ fi
 if [ -n "$harnesses" ]; then
   case " $harnesses " in *" claude-code "*) echo "  once after the switch: claude setup-token | agentbox login anthropic" ;; esac
   case " $harnesses " in *" copilot "*|*" pi "*|*" opencode "*) echo "  once after the switch: agentbox login github-copilot < pat.txt   (fine-grained PAT, only \"Copilot Requests\")" ;; esac
-  [ "$agentbox_backend" = microvm ] || echo "  backend bwrap: no /dev/kvm here (enable nested virtualisation for microvm)"
+  [ "$agentbox_backend" != bwrap ] || echo "  backend bwrap: no /dev/kvm here (enable nested virtualisation for microvm)"
 fi
 echo "Then run:"
 case "$platform" in

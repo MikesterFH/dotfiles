@@ -105,10 +105,15 @@ t "agentbox: unknown harness fails naming the four" '[ ! -e "$tmp/abx/flake.nix"
 bash "$init" --platform home --profile dev --dir "$tmp/abd" --source-dir /src/dotfiles "${ids_dev[@]}" --harness pi --default-harness copilot </dev/null >"$tmp/abd.out" 2>&1
 t "agentbox: default must be one of the harnesses" '[ ! -e "$tmp/abd/flake.nix" ] && grep -q -- "--default-harness" "$tmp/abd.out"'
 bash "$init" --platform darwin --profile personal --dir "$tmp/abm" --source-dir /src/dotfiles "${ids_personal[@]}" --harness claude-code </dev/null >"$tmp/abm.out" 2>&1
-t "agentbox: refused on macOS (no backend yet)" '[ ! -e "$tmp/abm/flake.nix" ] && grep -qi "macos" "$tmp/abm.out"'
+t "agentbox: macOS gets seatbelt" 'grep -q "defaultBackend *= \"seatbelt\"" "$tmp/abm/identity.nix"'
+t "agentbox: darwin flake switches it on" 'grep -q "programs.agentbox" "$tmp/abm/flake.nix"'
+bash "$init" --platform darwin --profile personal --dir "$tmp/abmb" --source-dir /src/dotfiles "${ids_personal[@]}" --harness pi --agentbox-backend bwrap </dev/null >"$tmp/abmb.out" 2>&1
+t "agentbox: bwrap refused on macOS" '[ ! -e "$tmp/abmb/flake.nix" ] && grep -q seatbelt "$tmp/abmb.out"'
+bash "$init" --platform home --profile dev --dir "$tmp/abls" --source-dir /src/dotfiles "${ids_dev[@]}" --harness pi --agentbox-backend seatbelt </dev/null >"$tmp/abls.out" 2>&1
+t "agentbox: seatbelt refused on Linux" '[ ! -e "$tmp/abls/flake.nix" ] && grep -q "macOS only" "$tmp/abls.out"'
 
 if command -v nix >/dev/null; then
-  for f in personal/identity.nix dev/identity.nix esc/identity.nix wsl/local.nix wsl/flake.nix personal/flake.nix darwin/flake.nix ab/flake.nix ab/identity.nix; do
+  for f in personal/identity.nix dev/identity.nix esc/identity.nix wsl/local.nix wsl/flake.nix personal/flake.nix darwin/flake.nix ab/flake.nix ab/identity.nix abm/flake.nix abm/identity.nix; do
     t "nix parses $f" 'nix-instantiate --parse "$tmp/$f" >/dev/null 2>&1'
   done
 fi
