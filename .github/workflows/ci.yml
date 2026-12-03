@@ -162,9 +162,11 @@ jobs:
             --source-dir "$HOME/dotfiles" --git-work-name W --git-work-email w@example.com \
             --git-client-name C --git-client-email c@example.com \
             --harness claude-code --harness copilot --agentbox-backend bwrap
-          nix eval --raw --override-input dotfiles "path:$GITHUB_WORKSPACE" \
-            "path:$dir#homeConfigurations.default.config.xdg.configFile.\"agentbox/config.json\".text" \
-            | grep -q '"defaultHarness":"claude-code"'
+          # homeSeed: the APM agent config every sandbox home is seeded with (ADR 0026).
+          cfg=$(nix eval --raw --override-input dotfiles "path:$GITHUB_WORKSPACE" \
+            "path:$dir#homeConfigurations.default.config.xdg.configFile.\"agentbox/config.json\".text")
+          grep -q '"defaultHarness":"claude-code"' <<<"$cfg"
+          grep -q '"homeSeed":"/home/[^"]*/.apm/agentbox-seed"' <<<"$cfg"
 
       - name: Nix setup regression checks
         run: .github/scripts/check-nix-setup.sh

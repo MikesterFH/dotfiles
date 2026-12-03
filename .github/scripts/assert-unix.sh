@@ -163,7 +163,16 @@ assert_file ".config/hunk/config.toml"
 # global manifest points at the repo's agents/ package by absolute path and
 # names the three harnesses; apm itself is a pinned mise tool. The lockfile
 # is per-machine state, never deployed.
-if jq -e 'any(.[]; .name == "apm")' <<<"$apps_json" >/dev/null; then
+# On Nix the manifest is no home-file: home.activation.apm copies it (APM
+# refuses a symlink) and runs APM, so check the generation's activate script.
+if [ "$mode" = nix ]; then
+    assert_absent ".apm"
+    if grep -q '/bin/apm install -g' "$(dirname "$dest")/activate" 2>/dev/null; then
+        ok "activation runs apm install -g"
+    else
+        bad "activation does not run apm install -g"
+    fi
+elif jq -e 'any(.[]; .name == "apm")' <<<"$apps_json" >/dev/null; then
     apmfile="$dest/.apm/apm.yml"
     assert_file ".apm/apm.yml"
     assert_absent ".apm/apm.lock.yaml"
