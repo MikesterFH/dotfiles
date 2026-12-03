@@ -58,16 +58,21 @@ let
 
   # Mirrors .chezmoi.toml.tmpl. The Application list is not part of it: it
   # lives in home/.chezmoidata/applications.toml, which chezmoi reads itself.
+  # Identities per Profile as in ADR 0004: dev → work+client, else personal+work.
+  identities = if cfg.profile == "dev" then [ "work" "client" ] else [ "personal" "work" ];
   chezmoiConfig = pkgs.writeText "chezmoi.json" (builtins.toJSON {
     data = {
       inherit (cfg) profile;
-      git = { inherit (cfg.git) work personal; };
+      git = lib.genAttrs identities (id: cfg.git.${id});
     };
   });
+  # Rendered for the host's OS even when the build runs elsewhere.
+  chezmoiOs = if host.isDarwin then "darwin" else "linux";
 
   render = name: tmpl: pkgs.runCommand name { nativeBuildInputs = [ pkgs.chezmoi ]; } ''
     export HOME="$TMPDIR"
     chezmoi execute-template --source ${self} --config ${chezmoiConfig} \
+      --override-data '{"chezmoi":{"os":"${chezmoiOs}"}}' \
       < ${home}/${tmpl} > $out
   '';
 
@@ -82,7 +87,7 @@ in {
   options.dotfiles = {
     enable  = lib.mkEnableOption "these dotfiles, installed the Nix way";
     profile = lib.mkOption {
-      type        = lib.types.enum [ "personal" "dev-server" ];
+      type        = lib.types.enum [ "personal" "dev" "dev-server" ];
       default     = "dev-server";
       description = "Machine Profile as in .chezmoi.toml.tmpl; decides which git identities exist.";
     };
@@ -105,10 +110,16 @@ in {
       description = "Node runtime; defaults to the newest LTS line nixpkgs ships, like mise's `node = \"lts\"`.";
     };
     git.work     = lib.mkOption { type = identity; description = "Work identity (every Profile)."; };
-    git.personal = lib.mkOption { type = identity; description = "Personal identity."; };
+    git.personal = lib.mkOption { type = lib.types.nullOr identity; default = null; description = "Personal identity (personal, dev-server)."; };
+    git.client   = lib.mkOption { type = lib.types.nullOr identity; default = null; description = "Client identity (dev)."; };
   };
 
   config = lib.mkIf cfg.enable {
+    assertions = map (id: {
+      assertion = cfg.git.${id} != null;
+      message   = "dotfiles.git.${id} must be set for profile ${cfg.profile}.";
+    }) identities;
+
     # git is a Bootstrap Package, not an Application.
     home.packages = lib.filter (lib.meta.availableOn host) (lib.concatMap packagesOf applications)
       ++ [ set.git ];
@@ -144,9 +155,9 @@ in {
       ".config/helix/config.toml".source           = render "helix-config.toml" "dot_config/helix/config.toml.tmpl";
       ".config/helix/languages.toml".source        = render "helix-languages.toml" "dot_config/helix/languages.toml.tmpl";
       ".config/git/config".source                  = render "git-config" "dot_config/git/config.tmpl";
-      ".config/git/config.local.work".source       = render "git-config-work" "dot_config/git/config.local.work.tmpl";
-      ".config/git/config.local.personal".source   = render "git-config-personal" "dot_config/git/config.local.personal.tmpl";
       ".config/git/hooks".source                   = gitHooks;
-    };
+    } // lib.listToAttrs (map (id: lib.nameValuePair ".config/git/config.local.${id}" {
+      source = render "git-config-${id}" "dot_config/git/config.local.${id}.tmpl";
+    }) identities);
   };
 }

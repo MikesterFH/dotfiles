@@ -26,14 +26,19 @@
               enable = true;
               inherit profile;
               git.work     = { name = "CI Work"; email = "work@example.com"; };
-              git.personal = { name = "CI Personal"; email = "personal@example.com"; };
             };
+          }
+          {
+            dotfiles = if profile == "dev"
+              then { git.client   = { name = "CI Client";   email = "client@example.com"; }; }
+              else { git.personal = { name = "CI Personal"; email = "personal@example.com"; }; };
           }
         ];
       };
     in {
       homeConfigurations = {
         personal     = consumer "personal";
+        dev          = consumer "dev";
         dev-server   = consumer "dev-server";
       };
 

@@ -127,10 +127,11 @@ jobs:
       - name: Install Nix
         uses: cachix/install-nix-action@v31
 
-      - name: Build the module for personal and dev-server
+      - name: Build the module for every Profile
         run: |
           nix build --no-link --override-input dotfiles "path:$GITHUB_WORKSPACE" \
             ./nix/ci#homeConfigurations.personal.activationPackage \
+            ./nix/ci#homeConfigurations.dev.activationPackage \
             ./nix/ci#homeConfigurations.dev-server.activationPackage
 
       # nix-darwin config (docs/adr/0027-nix-darwin-system-config.md): evaluating
