@@ -144,6 +144,18 @@ jobs:
             nix shell nixpkgs#chezmoi nixpkgs#jq -c .github/scripts/assert-unix.sh "$out/home-files" "$p" nix
           done
 
+      # init writes the private per-machine flake; build what it writes.
+      - name: Test the init app and build a flake it generated
+        run: |
+          bash nix/init/test.sh
+          dir=$(mktemp -d)/dotfiles
+          nix run "path:$GITHUB_WORKSPACE#init" -- --platform wsl --profile dev --dir "$dir" \
+            --source-dir "$HOME/dotfiles" --git-work-name W --git-work-email w@example.com \
+            --git-client-name C --git-client-email c@example.com
+          nix build --no-link --override-input dotfiles "path:$GITHUB_WORKSPACE" \
+            "path:$dir#homeConfigurations.default.activationPackage" \
+            "path:$dir#nixosConfigurations.wsl.config.system.build.toplevel"
+
       - name: Build the NixOS-WSL system layer
         run: |
           nix build --no-link --override-input dotfiles "path:$GITHUB_WORKSPACE" \
