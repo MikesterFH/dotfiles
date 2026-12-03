@@ -18,5 +18,26 @@
 
   outputs = { self, hunk, yazi-plugins, nixpkgs-unstable }: {
     homeManagerModules.default = import ./nix/home-module.nix { inherit self hunk yazi-plugins nixpkgs-unstable; };
+    # System layer for NixOS-WSL on client machines; needs no extra input.
+    nixosModules.wsl = import ./nix/wsl-module.nix;
+    # The MMBP's nix-darwin system (ADR 0027) plus its Homebrew casks; plain
+    # files, so consumers of the other outputs never fetch nix-darwin.
+    darwinModules.mmbp.imports = [ ./nix/darwin/configuration.nix ./nix/darwin/homebrew.nix ];
+
+    # `nix run github:MikesterFH/dotfiles#init`: writes the per-machine flake.
+    apps = nixpkgs-unstable.lib.genAttrs [ "x86_64-linux" "aarch64-linux" "aarch64-darwin" ] (system:
+      let pkgs = nixpkgs-unstable.legacyPackages.${system}; in {
+        init = {
+          type = "app";
+          program = pkgs.lib.getExe (pkgs.writeShellApplication {
+            name = "dotfiles-init";
+            runtimeInputs = [ pkgs.coreutils pkgs.gnused ];
+            text = ''
+              export DOTFILES_INIT_TEMPLATES=${./nix/init/templates}
+              exec ${pkgs.bash}/bin/bash ${./nix/init/init.sh} "$@"
+            '';
+          });
+        };
+      });
   };
 }

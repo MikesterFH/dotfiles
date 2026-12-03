@@ -1,14 +1,10 @@
 {{- if eq .chezmoi.os "windows" -}}
 # =============================================================================
 # chezmoi run_once_before script: installs prerequisite Bootstrap Packages
-# (PowerShell 7, git, mise, psmux) via winget before any managed dotfiles are
-# applied. PowerShell 7 (pwsh) is included because it is the default shell;
-# its profile stub dot-sources .config/powershell/profile.ps1 (ADR 0020).
-# Windows PowerShell 5.1 gets the same stub but lacks mise's chpwd hook.
-# psmux (github.com/psmux/psmux) gives native Windows a tmux-compatible
-# multiplexer that reads the same tmux.conf as macOS/Linux — see
-# docs/adr/0005-psmux-for-windows-tmux-parity.md. Like the other Bootstrap
-# Packages, it's installed unconditionally, independent of `profile`.
+# (PowerShell 7, git) via winget before any managed dotfiles are applied.
+# PowerShell 7 (pwsh) is included because it is the default shell; its
+# profile stub dot-sources .config/powershell/profile.ps1 (ADR 0020).
+# Native Windows is GUI-only: mise, psmux and the CLI tools live in WSL.
 #
 # Windows Target only — no Docker step here, nor in the macOS/Linux sibling;
 # Docker is intentionally not installed by this workflow on any Target.
@@ -44,7 +40,5 @@ function Ensure-WingetPackage {
 
 Ensure-WingetPackage -Command "pwsh" -Id "Microsoft.PowerShell" -DisplayName "PowerShell 7"
 Ensure-WingetPackage -Command "git" -Id "Git.Git" -DisplayName "git"
-Ensure-WingetPackage -Command "mise" -Id "jdx.mise" -DisplayName "mise"
-Ensure-WingetPackage -Command "psmux" -Id "marlocarlo.psmux" -DisplayName "psmux"
 
 {{- end -}}

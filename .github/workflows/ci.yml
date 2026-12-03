@@ -6,7 +6,7 @@
 # that Target+Profile combination.
 #
 # `chezmoi init` normally prompts for the data in .chezmoi.toml.tmpl
-# (profile, git identities, devpod). The per-Profile Application list is
+# (profile, git identities). The per-Profile Application list is
 # derived from `profile`, not prompted for. CI pre-seeds chezmoi's own
 # config file with the prompted answers before `init` runs — promptStringOnce/
 # promptBoolOnce/promptChoiceOnce read straight from that file, which
@@ -127,14 +127,54 @@ jobs:
       - name: Install Nix
         uses: cachix/install-nix-action@v31
 
-      - name: Build the module for personal and dev-server
+      - name: Build the module for every Profile
         run: |
           nix build --no-link --override-input dotfiles "path:$GITHUB_WORKSPACE" \
             ./nix/ci#homeConfigurations.personal.activationPackage \
+            ./nix/ci#homeConfigurations.dev.activationPackage \
             ./nix/ci#homeConfigurations.dev-server.activationPackage
+
+      # The generation's home-files must hold what chezmoi deploys on Linux,
+      # minus the install manifests (assert-unix.sh's nix mode).
+      - name: Assert every Profile's home-files
+        run: |
+          for p in personal dev dev-server; do
+            out=$(nix build --no-link --print-out-paths --override-input dotfiles "path:$GITHUB_WORKSPACE" \
+              ./nix/ci#homeConfigurations.$p.activationPackage)
+            nix shell nixpkgs#chezmoi nixpkgs#jq -c .github/scripts/assert-unix.sh "$out/home-files" "$p" nix
+          done
+
+      # init writes the private per-machine flake; build what it writes.
+      - name: Test the init app and build a flake it generated
+        run: |
+          bash nix/init/test.sh
+          dir=$(mktemp -d)/dotfiles
+          nix run "path:$GITHUB_WORKSPACE#init" -- --platform wsl --profile dev --dir "$dir" \
+            --source-dir "$HOME/dotfiles" --git-work-name W --git-work-email w@example.com \
+            --git-client-name C --git-client-email c@example.com
+          nix build --no-link --override-input dotfiles "path:$GITHUB_WORKSPACE" \
+            "path:$dir#homeConfigurations.default.activationPackage" \
+            "path:$dir#nixosConfigurations.wsl.config.system.build.toplevel"
+
+      - name: Nix setup regression checks
+        run: .github/scripts/check-nix-setup.sh
+
+      - name: Build the NixOS-WSL system layer
+        run: |
+          nix build --no-link --override-input dotfiles "path:$GITHUB_WORKSPACE" \
+            ./nix/ci#nixosConfigurations.wsl.config.system.build.toplevel
 
       # nix-darwin config (docs/adr/0027-nix-darwin-system-config.md): evaluating
       # the system derivation catches a removed or renamed option without a
       # macOS runner. path: like the local checks, see AGENTS.md.
       - name: Evaluate the nix-darwin config
-        run: nix eval --raw "path:$GITHUB_WORKSPACE/nix/darwin#darwinConfigurations.MMBP.system.drvPath"
+        run: |
+          nix eval --raw --override-input dotfiles "path:$GITHUB_WORKSPACE" \
+            "path:$GITHUB_WORKSPACE/nix/darwin#darwinConfigurations.MMBP.system.drvPath"
+          .github/scripts/check-darwin-casks.sh "$GITHUB_WORKSPACE"
+          dir=$(mktemp -d)/dotfiles
+          nix run "path:$GITHUB_WORKSPACE#init" -- --platform darwin --profile personal --dir "$dir" \
+            --source-dir /Users/ci/dotfiles --git-personal-name P --git-personal-email p@example.com \
+            --git-work-name W --git-work-email w@example.com
+          nix eval --raw --override-input dotfiles "path:$GITHUB_WORKSPACE" \
+            "path:$dir#darwinConfigurations.default.system.drvPath"
