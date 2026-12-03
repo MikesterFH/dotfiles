@@ -80,6 +80,24 @@ dotfiles = {
 
 Every Application comes from `dotfiles.packageSet`, by default this flake's `nixpkgs-unstable` input (with your nixpkgs config, so `allowUnfree` covers VS Code); set it to `pkgs` to use the system's nixpkgs. `nix/ci/flake.nix` is a minimal consumer that CI builds for both Profiles.
 
+### macOS system Nix setup (nix-darwin)
+
+On the Mac, [nix-darwin](https://github.com/nix-darwin/nix-darwin) manages Nix itself, from its own flake in `nix/darwin/` (ADR 0027). It sets the Nix settings (flakes, the saunaController aarch64-linux builder), a weekly garbage collection and store optimisation, the SSH known hosts and Touch ID for `sudo`. chezmoi still deploys the dotfiles, and nix-darwin installs no packages.
+
+```sh
+# apply after a change in nix/darwin/
+sudo darwin-rebuild switch --flake "path:$HOME/dotfiles/nix/darwin#MMBP"
+
+# update nixpkgs and nix-darwin
+nix flake update --flake path:nix/darwin
+```
+
+First switch on a Mac that has Nix from the official installer: nix-darwin refuses to overwrite files it doesn't recognise (`/etc/nix/nix.conf`, `/etc/bashrc`, `/etc/zshrc`, `/etc/pam.d/sudo_local`, `/etc/ssh/ssh_known_hosts`, …). Move each one it names to `<file>.before-nix-darwin`, then run the bootstrap with the flake features on the command line, since the moved `nix.conf` had them:
+
+```sh
+sudo nix --extra-experimental-features 'nix-command flakes' run nix-darwin -- switch --flake "path:$HOME/dotfiles/nix/darwin#MMBP"
+```
+
 ## Making changes afterward
 
 Don't edit the deployed files in `$HOME` directly — edit the Source Dir (this repo) and re-apply:
@@ -160,6 +178,10 @@ home/                 # mirrors $HOME
     unix/  darwin/  linux/  windows/
 agents/               # own APM package: skills etc. for every agent harness (ADR 0026)
 keyboard/             # Corne ZMK config (ADR 0025)
+nix/                  # never deployed by chezmoi
+  home-module.nix     # home-manager module for NixOS (ADR 0021)
+  ci/                 # minimal consumer of the module, built by CI
+  darwin/             # nix-darwin config for the Mac's Nix setup (ADR 0027)
 docs/  .github/       # ADRs, agent docs, CI
 ```
 
