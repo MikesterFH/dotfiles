@@ -92,8 +92,23 @@ t "wsl: failing nixos-version falls back to 26.05" 'grep -q "stateVersion *= *\"
 # darwin: the first switch must not silently uninstall Homebrew formulae
 t "darwin: init warns about Homebrew before the switch" 'grep -qi "homebrew" "$tmp/darwin.out"'
 
+# agentbox: optional, switched on through identity.nix
+d="$tmp/ab"
+bash "$init" --platform home --profile dev --dir "$d" --source-dir /src/dotfiles "${ids_dev[@]}" \
+  --harness claude-code --harness copilot --default-harness claude-code --agentbox-backend bwrap </dev/null >"$tmp/ab.out" 2>&1
+t "agentbox: identity lists harnesses and default" 'grep -q "harnesses *= \[ \"claude-code\" \"copilot\" \]" "$d/identity.nix" && grep -q "defaultHarness *= \"claude-code\"" "$d/identity.nix"'
+t "agentbox: backend written" 'grep -q "defaultBackend *= \"bwrap\"" "$d/identity.nix"'
+t "agentbox: prints the logins" 'grep -q "agentbox login anthropic" "$tmp/ab.out" && grep -q "agentbox login github-copilot" "$tmp/ab.out"'
+t "no harness: agentbox = null" 'grep -q "agentbox *= null" "$tmp/dev/identity.nix"'
+bash "$init" --platform home --profile dev --dir "$tmp/abx" --source-dir /src/dotfiles "${ids_dev[@]}" --harness cursor </dev/null >"$tmp/abx.out" 2>&1
+t "agentbox: unknown harness fails naming the four" '[ ! -e "$tmp/abx/flake.nix" ] && grep -q "claude-code, pi, copilot, opencode" "$tmp/abx.out"'
+bash "$init" --platform home --profile dev --dir "$tmp/abd" --source-dir /src/dotfiles "${ids_dev[@]}" --harness pi --default-harness copilot </dev/null >"$tmp/abd.out" 2>&1
+t "agentbox: default must be one of the harnesses" '[ ! -e "$tmp/abd/flake.nix" ] && grep -q -- "--default-harness" "$tmp/abd.out"'
+bash "$init" --platform darwin --profile personal --dir "$tmp/abm" --source-dir /src/dotfiles "${ids_personal[@]}" --harness claude-code </dev/null >"$tmp/abm.out" 2>&1
+t "agentbox: refused on macOS (no backend yet)" '[ ! -e "$tmp/abm/flake.nix" ] && grep -qi "macos" "$tmp/abm.out"'
+
 if command -v nix >/dev/null; then
-  for f in personal/identity.nix dev/identity.nix esc/identity.nix wsl/local.nix wsl/flake.nix personal/flake.nix darwin/flake.nix; do
+  for f in personal/identity.nix dev/identity.nix esc/identity.nix wsl/local.nix wsl/flake.nix personal/flake.nix darwin/flake.nix ab/flake.nix ab/identity.nix; do
     t "nix parses $f" 'nix-instantiate --parse "$tmp/$f" >/dev/null 2>&1'
   done
 fi
