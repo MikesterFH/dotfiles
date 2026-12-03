@@ -156,6 +156,9 @@ jobs:
             "path:$dir#homeConfigurations.default.activationPackage" \
             "path:$dir#nixosConfigurations.wsl.config.system.build.toplevel"
 
+      - name: Nix setup regression checks
+        run: .github/scripts/check-nix-setup.sh
+
       - name: Build the NixOS-WSL system layer
         run: |
           nix build --no-link --override-input dotfiles "path:$GITHUB_WORKSPACE" \
