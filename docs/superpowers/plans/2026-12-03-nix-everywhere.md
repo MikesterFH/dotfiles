@@ -164,3 +164,15 @@ Only after the user confirms MMBP and one WSL client ran on Nix for a while (spe
 - [ ] **Step 2:** Adjust asserts to the reduced chezmoi scope; run the AGENTS.md render loop. Expected: FAIL, then PASS after Step 3.
 - [ ] **Step 3:** Delete/edit as listed.
 - [ ] **Step 4:** Commit `dotfiles: drop the chezmoi install path on Nix-managed Targets`.
+
+### Task 9 (gated): Wire in agentbox
+
+Only once agentbox (`docs/superpowers/specs/2026-12-03-agentbox-design.md`) has a release; it gets its own plan.
+
+**Files:**
+- Modify: `flake.nix` (input `agentbox`), `nix/home-module.nix` (`dotfiles.agentbox.enable`, pass-through of `harnesses`, `defaultHarness`, `defaultBackend`), `nix/init/init.sh` + templates + `nix/init/test.sh`, `nix/ci/flake.nix`
+
+- [ ] **Step 1:** Extend `test.sh`: `init --harness claude-code --harness copilot --default-harness claude-code` writes both into `identity.nix`; an unknown harness exits non-zero naming the allowed four; output lists `agentbox login anthropic` and `agentbox login github-copilot`. Run: FAIL.
+- [ ] **Step 2:** Implement in `init` and the module; build the `dev` consumer with `dotfiles.agentbox.enable = true` in CI.
+- [ ] **Step 3:** Run `test.sh` and the CI build. Expected: PASS.
+- [ ] **Step 4:** Commit `dotfiles: wire agentbox into the Nix module and init`.

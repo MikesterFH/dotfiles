@@ -32,8 +32,9 @@ rolls back as one generation, so "it worked yesterday" stays recoverable.
 - Nix on native Windows (it does not exist there).
 - Neovim plugins and LSP servers from Nix. lazy.nvim and Mason keep
   installing them at runtime in this phase; a later design can move them.
-- Per-project toolchains (`nix develop`, devenv) and VMs/sandboxes; possible
-  follow-ups, not part of this change.
+- Per-project toolchains (`nix develop`, devenv); possible follow-up.
+- Building the agent sandbox itself; that is agentbox
+  (`2026-12-03-agentbox-design.md`). This design only wires it in.
 - Emacs. A possible later Application, decided separately.
 
 ## Anti-goals
@@ -163,6 +164,20 @@ and assert-script entries. `bootstrap` docs change to: install Nix
 - Per host after switch: nvim, tmux, yazi, lazygit, wezterm start clean;
   `home-manager generations` shows the rollback point.
 - Optional follow-up: `nixosTest` that boots the `dev-server` config in a VM.
+
+### AI agent isolation (agentbox)
+
+Once agentbox exists (`2026-12-03-agentbox-design.md`):
+
+- The root flake gets an `agentbox` input; the module adds
+  `dotfiles.agentbox.enable` and passes `harnesses`, `defaultHarness`,
+  `defaultBackend` to agentbox's own home-manager module.
+- `init` asks which harnesses to set up (claude-code, pi, copilot, opencode)
+  and the default, writes them to `identity.nix`, and prints the
+  `agentbox login …` commands to run once.
+- Per-project modes (`strict` for sensitive customers) go into the local
+  flake's `local.nix`, never into the repo or the customer project.
+- Harnesses are no longer installed outside agentbox on Nix hosts.
 
 ## Left to the builder
 
