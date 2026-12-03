@@ -8,11 +8,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796314647,
-        "narHash": "sha256-GF5beycB3+Pm8dNTKmFCeZtYXTFgiyYnq92hJ0gdIKY=",
+        "lastModified": 1796322935,
+        "narHash": "sha256-QwyAau2z+WH2CKp/ewhGuSI3ogSjb84bJ1kNzMB4ORI=",
         "owner": "MikesterFH",
         "repo": "agentbox",
-        "rev": "cfc43743b6cf4cdc77fa3abc318d3b8c136e0db8",
+        "rev": "6d2321162e3784858bdb1e404a0f833199b23440",
         "type": "github"
       },
       "original": {
