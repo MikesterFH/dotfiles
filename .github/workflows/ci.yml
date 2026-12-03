@@ -165,4 +165,13 @@ jobs:
       # the system derivation catches a removed or renamed option without a
       # macOS runner. path: like the local checks, see AGENTS.md.
       - name: Evaluate the nix-darwin config
-        run: nix eval --raw "path:$GITHUB_WORKSPACE/nix/darwin#darwinConfigurations.MMBP.system.drvPath"
+        run: |
+          nix eval --raw --override-input dotfiles "path:$GITHUB_WORKSPACE" \
+            "path:$GITHUB_WORKSPACE/nix/darwin#darwinConfigurations.MMBP.system.drvPath"
+          .github/scripts/check-darwin-casks.sh "$GITHUB_WORKSPACE"
+          dir=$(mktemp -d)/dotfiles
+          nix run "path:$GITHUB_WORKSPACE#init" -- --platform darwin --profile personal --dir "$dir" \
+            --source-dir /Users/ci/dotfiles --git-personal-name P --git-personal-email p@example.com \
+            --git-work-name W --git-work-email w@example.com
+          nix eval --raw --override-input dotfiles "path:$GITHUB_WORKSPACE" \
+            "path:$dir#darwinConfigurations.default.system.drvPath"

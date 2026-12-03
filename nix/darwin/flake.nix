@@ -16,11 +16,36 @@
       url = "github:nix-darwin/nix-darwin";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    home-manager = {
+      url = "github:nix-community/home-manager";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    dotfiles.url = "github:MikesterFH/dotfiles";
   };
 
-  outputs = { nixpkgs, nix-darwin, ... }: {
+  # Reference consumer for CI, with placeholder identities: the Mac itself is
+  # set up by `nix run github:MikesterFH/dotfiles#init`, whose local flake
+  # imports the same darwinModules.mmbp.
+  outputs = { nixpkgs, nix-darwin, home-manager, dotfiles, ... }: {
     darwinConfigurations.MMBP = nix-darwin.lib.darwinSystem {
-      modules = [ ./configuration.nix ];
+      modules = [
+        dotfiles.darwinModules.mmbp
+        home-manager.darwinModules.home-manager
+        {
+          dotfiles.darwin = { profile = "personal"; user = "ci"; };
+          users.users.ci.home = "/Users/ci";
+          home-manager.users.ci = {
+            imports = [ dotfiles.homeManagerModules.default ];
+            home.stateVersion = "26.05";
+            dotfiles = {
+              enable = true;
+              profile = "personal";
+              git.work     = { name = "CI Work"; email = "work@example.com"; };
+              git.personal = { name = "CI Personal"; email = "personal@example.com"; };
+            };
+          };
+        }
+      ];
     };
   };
 }

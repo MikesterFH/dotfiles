@@ -23,7 +23,9 @@ let
   # The Profile's Applications with a `nix` field, mapped to packages. A wrong
   # attribute, flake input or module option fails evaluation; a package whose
   # platforms exclude the host (aerospace off macOS) is skipped.
-  applications = lib.filter (a: a ? nix && lib.elem cfg.profile a.profiles)
+  # On macOS GUI Applications are Homebrew casks (nix/darwin/homebrew.nix).
+  applications = lib.filter (a: a ? nix && lib.elem cfg.profile a.profiles
+      && !(host.isDarwin && (a.kind or "") == "gui"))
     (builtins.fromTOML (builtins.readFile "${home}/.chezmoidata/applications.toml")).application;
 
   flakeInputs = { inherit hunk; };

@@ -27,7 +27,7 @@ while [ $# -gt 0 ]; do
     --ca-cert)    ca_cert="$2"; shift 2 ;;
     --proxy)      proxy="$2"; shift 2 ;;
     --dir)        dir="$2"; shift 2 ;;
-    --platform)   platform="$2"; shift 2 ;;  # home | wsl; detected when absent
+    --platform)   platform="$2"; shift 2 ;;  # home | wsl | darwin; detected when absent
     --force)      force=1; shift ;;
     -h|--help)    usage; exit 0 ;;
     *)            usage >&2; die "unknown argument: $1" ;;
@@ -49,7 +49,7 @@ ask() {
 
 if [ -z "$platform" ]; then
   case "$(uname -s)" in
-    Darwin) die "macOS is not supported yet" ;;
+    Darwin) platform=darwin ;;
     *) if [ -e /etc/NIXOS ] && [ -n "${WSL_DISTRO_NAME:-}" ]; then platform=wsl; else platform=home; fi ;;
   esac
 fi
@@ -83,7 +83,7 @@ chmod u+w "$dir/flake.nix"
 {
   echo "# Written by init; rerun it with --force to change these answers."
   echo "{"
-  echo "  system        = $(nixstr "$(uname -m | sed 's/arm64/aarch64/')-linux");"
+  echo "  system        = $(nixstr "$(uname -m | sed 's/arm64/aarch64/')-$([ "$platform" = darwin ] && echo darwin || echo linux)");"
   echo "  username      = $(nixstr "$(id -un)");"
   echo "  homeDirectory = $(nixstr "$HOME");"
   echo "  profile       = $(nixstr "$profile");"
@@ -112,5 +112,9 @@ fi
 
 [ -d "$source_dir" ] || echo "Clone the dotfiles first: git clone https://github.com/MikesterFH/dotfiles $source_dir"
 echo "Then run:"
-[ "$platform" = wsl ] && echo "  sudo nixos-rebuild switch --flake path:$dir#wsl"
-echo "  nix run github:nix-community/home-manager -- switch -b pre-nix --flake path:$dir#default"
+case "$platform" in
+  darwin) echo "  sudo darwin-rebuild switch --flake path:$dir#default" ;;
+  wsl)    echo "  sudo nixos-rebuild switch --flake path:$dir#wsl"
+          echo "  nix run github:nix-community/home-manager -- switch -b pre-nix --flake path:$dir#default" ;;
+  *)      echo "  nix run github:nix-community/home-manager -- switch -b pre-nix --flake path:$dir#default" ;;
+esac

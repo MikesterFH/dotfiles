@@ -64,8 +64,15 @@ t "wsl: system switch is printed before the home switch" 'grep -n "nixos-rebuild
 bash "$init" --platform home --profile dev --dir "$tmp/homecert" --source-dir /src/dotfiles "${ids_dev[@]}" --ca-cert "$tmp/corp.pem" </dev/null >"$tmp/hc.out" 2>&1
 t "--ca-cert outside NixOS-WSL fails" '[ ! -e "$tmp/homecert/flake.nix" ] && grep -q "NixOS-WSL" "$tmp/hc.out"'
 
+# macOS: nix-darwin + home-manager in one flake
+d="$tmp/darwin"
+bash "$init" --platform darwin --profile personal --dir "$d" --source-dir /src/dotfiles "${ids_personal[@]}" </dev/null >"$tmp/darwin.out" 2>&1
+t "darwin: flake has darwinConfigurations.default" 'grep -q "darwinConfigurations.default" "$d/flake.nix"'
+t "darwin: system is a darwin platform" 'grep -q -- "-darwin\"" "$d/identity.nix"'
+t "darwin: last line is darwin-rebuild switch" 'tail -1 "$tmp/darwin.out" | grep -q "sudo darwin-rebuild switch --flake path:$d#default"'
+
 if command -v nix >/dev/null; then
-  for f in personal/identity.nix dev/identity.nix esc/identity.nix wsl/local.nix wsl/flake.nix personal/flake.nix; do
+  for f in personal/identity.nix dev/identity.nix esc/identity.nix wsl/local.nix wsl/flake.nix personal/flake.nix darwin/flake.nix; do
     t "nix parses $f" 'nix-instantiate --parse "$tmp/$f" >/dev/null 2>&1'
   done
 fi
