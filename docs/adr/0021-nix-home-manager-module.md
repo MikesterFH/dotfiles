@@ -15,3 +15,5 @@
 **Update (2026-12-03):** superseded in part by ADR 0028 (Nix on macOS/Linux/WSL, native Windows GUI-only).
 
 **Update (2026-12-03, ADR 0028):** consumers now need a clone of this repo at `dotfiles.sourceDir` (default `~/dotfiles`): `~/.config/nvim` links into it, and activation fails with a message naming the option when it is missing.
+
+**Update (ADR 0026):** The module also deploys the agent harness config: `apm` comes from nixpkgs (`apm-cli`), and a `home.activation` step does what the chezmoi sync script does: it copies the rendered `~/.apm/apm.yml` (APM refuses a symlinked manifest), then runs `apm install -g` and `apm compile -g`. This is the first state the module writes outside the store, into the harnesses' own dirs (`~/.claude`, `~/.copilot`, `~/.agents`, `~/.config/opencode`), which the harnesses mutate themselves anyway, plus a writable copy of `agents/` in `~/.apm/packages`, since APM can't read a package from the read-only store.

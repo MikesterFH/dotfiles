@@ -132,6 +132,13 @@ AppData/Local/Packages/Microsoft.WindowsTerminal_8wekyb3d8bbwe
 Library/Application Support/iTerm2
 {{ end }}
 
+# Global APM manifest, deployed into the agent harnesses by the
+# sync-apm-packages scripts (docs/adr/0026-agent-config-via-apm.md). Only
+# where apm is an Application.
+{{ if not (has "apm" $appNames) }}
+.apm
+{{ end }}
+
 # Preserves install.sh's SKIP_FILES/SKIP_DIRS behavior: matched by name,
 # anywhere in the tree — not just today's specific occurrences.
 **/README.md

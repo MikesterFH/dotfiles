@@ -66,8 +66,16 @@ let
     data = {
       inherit (cfg) profile;
       git = lib.genAttrs identities (id: cfg.git.${id});
+      # APM fails on a read-only local package, so the manifest points at the
+      # writable copy home.activation.apm makes of ${self}/agents.
+      apmAgentsPath = apmAgentsCopy;
     };
   });
+  apmAgentsCopy = "${config.home.homeDirectory}/.apm/packages/dotfiles-agents";
+  # APM's second home for agentbox sandboxes, and the seed made from it.
+  agentboxSeed     = config.programs.agentbox.enable && installs "apm";
+  agentboxApmHome  = "${config.home.homeDirectory}/.apm/agentbox-home";
+  agentboxHomeSeed = "${config.home.homeDirectory}/.apm/agentbox-seed";
   # Rendered for the host's OS even when the build runs elsewhere.
   chezmoiOs = if host.isDarwin then "darwin" else "linux";
 
@@ -84,6 +92,18 @@ let
       --override-data '{"chezmoi":{"os":"${chezmoiOs}","osRelease":{"id":"nixos"}}}'
     rm -rf $out/.bashrc $out/.config/nvim $out/.config/mise $out/.config/homebrew \
       $out/.config/apt-packages.txt
+  '';
+
+  # Agent harness config via APM (docs/adr/0026-agent-config-via-apm.md). The
+  # manifest (in the rendered Target State, not linked) points at apmAgentsCopy;
+  # apm-sync.json carries the rerun hash (over ${self}/agents) and the ${VAR}s to
+  # unset, read with jq at activation.
+  apmManifest = "${rendered}/.apm/apm.yml";
+  apmSync = pkgs.runCommand "apm-sync.json" { nativeBuildInputs = [ pkgs.chezmoi ]; } ''
+    export HOME="$TMPDIR"
+    chezmoi execute-template --source ${self} --config ${chezmoiConfig} \
+      --override-data '{"chezmoi":{"os":"${chezmoiOs}"}}' \
+      < ${home}/.chezmoitemplates/apm-sync.json > $out
   '';
 
   # Externals (.chezmoiexternal.toml.tmpl), pinned here instead of refreshed.
@@ -214,5 +234,54 @@ in {
       ".config/mise/config.toml".text = "";
     } // lib.mapAttrs' (dir: attr: lib.nameValuePair ".config/tmux/plugins/${dir}" { source = tmuxPluginDir attr; }) tmuxPlugins
       // lib.optionalAttrs host.isDarwin { "Library" = linkRendered "Library"; };
+
+    # The Nix counterpart of the run_onchange_after_sync-apm-packages script
+    # (ADR 0026): APM writes into the harnesses' own, mutable dirs, so it runs at
+    # activation, not at build time. The manifest is copied, not linked:
+    # `apm compile -g` refuses a symlinked apm.yml. agents/ is copied out of the
+    # store with write permission: APM fails on a read-only local package
+    # ("open() missing required argument 'flags'", microsoft/apm#5544; drop the
+    # copy and apmAgentsPath once that is fixed). Reruns when the hash of
+    # manifest + agents/ changes; the stamp is only written on success, and a
+    # failure (name clash with an unmanaged skill, an MCP entry edited in a
+    # harness) warns instead of failing the switch, so the next switch retries.
+    #
+    # With agentbox on, APM also deploys into a second, otherwise empty home, and
+    # its harness dirs (without APM's own bookkeeping) become agentbox's homeSeed,
+    # copied into every sandbox home at session start: sandboxes get exactly the
+    # repo's agent config, never native experiments or anything else of ~/.claude.
+    home.activation.apm = lib.mkIf (installs "apm") (lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+      if [[ ! -v DRY_RUN ]]; then
+        apmStamp="$HOME/.apm/.dotfiles-sync"
+        apmHash="$(${pkgs.jq}/bin/jq -r .hash ${apmSync})${lib.optionalString agentboxSeed " agentbox"}"
+        ${pkgs.coreutils}/bin/install -Dm0644 ${apmManifest} "$HOME/.apm/apm.yml"
+        if [[ "$(cat "$apmStamp" 2>/dev/null)" != "$apmHash" ]]; then
+          ${pkgs.coreutils}/bin/rm -rf "${apmAgentsCopy}"
+          ${pkgs.coreutils}/bin/mkdir -p "$HOME/.apm/packages"
+          ${pkgs.coreutils}/bin/cp -R --no-preserve=mode ${self}/agents "${apmAgentsCopy}"
+          # $1: the home APM deploys into.
+          apmDeploy() (
+            # APM resolves ''${VAR} for Claude Code at install time; unset, the
+            # reference stays in ~/.claude.json instead of the secret.
+            for v in $(${pkgs.jq}/bin/jq -r '.secrets[]' ${apmSync}); do unset "$v"; done
+            export PATH="${lib.makeBinPath [ set.git ]}:$PATH" HOME="$1"
+            cd "$HOME"
+            ${lib.getExe set.apm-cli} install -g && ${lib.getExe set.apm-cli} compile -g
+          )
+          if apmDeploy "$HOME" ${lib.optionalString agentboxSeed ''&& (
+            ${pkgs.coreutils}/bin/install -Dm0644 ${apmManifest} "${agentboxApmHome}/.apm/apm.yml"
+            apmDeploy "${agentboxApmHome}" &&
+              ${pkgs.coreutils}/bin/rm -rf "${agentboxHomeSeed}" && ${pkgs.coreutils}/bin/mkdir -p "${agentboxHomeSeed}" &&
+              ${pkgs.findutils}/bin/find "${agentboxApmHome}" -mindepth 1 -maxdepth 1 ! -name '.apm*' ! -name .cache \
+                -exec ${pkgs.coreutils}/bin/cp -R {} "${agentboxHomeSeed}/" ';'
+          )''}; then
+            echo "$apmHash" > "$apmStamp"
+          else
+            warnEcho "apm install -g failed; agent config not deployed (see above). Retried on the next switch."
+          fi
+        fi
+      fi
+    '');
+    programs.agentbox.homeSeed = lib.mkIf agentboxSeed agentboxHomeSeed;
   };
 }
