@@ -1,5 +1,5 @@
 {{- $apm := includeTemplate "apm-sync.json" . | fromJson -}}
-{{- if and (ne .chezmoi.os "windows") (not .devpod) $apm.enabled -}}
+{{- if and (ne .chezmoi.os "windows") $apm.enabled -}}
 #!/usr/bin/env bash
 # =============================================================================
 # chezmoi run_onchange_after script: deploys ~/.apm/apm.yml (the agents/
@@ -12,7 +12,7 @@
 # apm sha256: {{ $apm.hash }}
 #
 # Sorts after install-mise-tools, which installs apm. macOS/Linux only,
-# and not on devpod; Windows has its own sibling.
+# Native Windows is GUI-only (ADR 0028), so apm never reaches it.
 # =============================================================================
 set -euo pipefail
 

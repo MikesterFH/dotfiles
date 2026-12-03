@@ -4,7 +4,7 @@
 # linked from home/, templates (*.tmpl) are rendered at build time by
 # `chezmoi execute-template` with the data `chezmoi init` would produce for the
 # Profile. chezmoi never runs on the host.
-{ self, hunk, yazi-plugins, nixpkgs-unstable }:
+{ self, hunk, yazi-plugins, nixpkgs-unstable, agentbox }:
 { config, lib, pkgs, ... }:
 let
   cfg  = config.dotfiles;
@@ -23,7 +23,9 @@ let
   # The Profile's Applications with a `nix` field, mapped to packages. A wrong
   # attribute, flake input or module option fails evaluation; a package whose
   # platforms exclude the host (aerospace off macOS) is skipped.
-  applications = lib.filter (a: a ? nix && lib.elem cfg.profile a.profiles)
+  # On macOS GUI Applications are Homebrew casks (nix/darwin/homebrew.nix).
+  applications = lib.filter (a: a ? nix && lib.elem cfg.profile a.profiles
+      && !((host.isDarwin || !cfg.gui) && (a.kind or "") == "gui"))
     (builtins.fromTOML (builtins.readFile "${home}/.chezmoidata/applications.toml")).application;
 
   flakeInputs = { inherit hunk; };
@@ -58,42 +60,81 @@ let
 
   # Mirrors .chezmoi.toml.tmpl. The Application list is not part of it: it
   # lives in home/.chezmoidata/applications.toml, which chezmoi reads itself.
+  # Identities per Profile as in ADR 0004: dev → work+client, else personal+work.
+  identities = if cfg.profile == "dev" then [ "work" "client" ] else [ "personal" "work" ];
   chezmoiConfig = pkgs.writeText "chezmoi.json" (builtins.toJSON {
     data = {
       inherit (cfg) profile;
-      devpod = false;
-      git = { inherit (cfg.git) work personal; };
+      git = lib.genAttrs identities (id: cfg.git.${id});
       # APM fails on a read-only local package, so the manifest points at the
       # writable copy home.activation.apm makes of ${self}/agents.
       apmAgentsPath = apmAgentsCopy;
     };
   });
   apmAgentsCopy = "${config.home.homeDirectory}/.apm/packages/dotfiles-agents";
+  # APM's second home for agentbox sandboxes, and the seed made from it.
+  agentboxSeed     = config.programs.agentbox.enable && installs "apm";
+  agentboxApmHome  = "${config.home.homeDirectory}/.apm/agentbox-home";
+  agentboxHomeSeed = "${config.home.homeDirectory}/.apm/agentbox-seed";
+  # Rendered for the host's OS even when the build runs elsewhere.
+  chezmoiOs = if host.isDarwin then "darwin" else "linux";
 
-  render = name: tmpl: pkgs.runCommand name { nativeBuildInputs = [ pkgs.chezmoi ]; } ''
+  # The whole Target State as `chezmoi apply` would write it for this Profile and
+  # OS, minus scripts and externals. Nix links it instead of copying, and
+  # installs the Applications itself, so the install manifests are dropped.
+  rendered = pkgs.runCommand "dotfiles-target-state" { nativeBuildInputs = [ pkgs.chezmoi ]; } ''
     export HOME="$TMPDIR"
-    chezmoi execute-template --source ${self} --config ${chezmoiConfig} \
-      < ${home}/${tmpl} > $out
+    mkdir $out
+    # chezmoi reads archive externals even when excluded; Nix provides them below.
+    cp -r ${self} src && chmod -R u+w src && rm src/home/.chezmoiexternal.toml.tmpl
+    chezmoi apply --source src --config ${chezmoiConfig} --destination $out \
+      --exclude scripts,externals --persistent-state "$TMPDIR/state.boltdb" --force --no-tty \
+      --override-data '{"chezmoi":{"os":"${chezmoiOs}","osRelease":{"id":"nixos"}}}'
+    rm -rf $out/.bashrc $out/.config/nvim $out/.config/mise $out/.config/homebrew \
+      $out/.config/apt-packages.txt
   '';
 
   # Agent harness config via APM (docs/adr/0026-agent-config-via-apm.md). The
-  # manifest points at apmAgentsCopy; apm-sync.json carries the rerun hash (over
-  # ${self}/agents) and the ${VAR}s to unset, read with jq at activation.
-  apmManifest = render "apm.yml" "dot_apm/apm.yml.tmpl";
-  apmSync     = render "apm-sync.json" ".chezmoitemplates/apm-sync.json";
-
-  # Global git hooks: chezmoi strips the `executable_` prefix and sets +x.
-  gitHooks = pkgs.runCommand "dotfiles-git-hooks" { } ''
-    mkdir -p $out
-    for f in ${home}/dot_config/git/hooks/executable_*; do
-      install -m 0755 "$f" "$out/$(basename "$f" | sed 's/^executable_//')"
-    done
+  # manifest (in the rendered Target State, not linked) points at apmAgentsCopy;
+  # apm-sync.json carries the rerun hash (over ${self}/agents) and the ${VAR}s to
+  # unset, read with jq at activation.
+  apmManifest = "${rendered}/.apm/apm.yml";
+  apmSync = pkgs.runCommand "apm-sync.json" { nativeBuildInputs = [ pkgs.chezmoi ]; } ''
+    export HOME="$TMPDIR"
+    chezmoi execute-template --source ${self} --config ${chezmoiConfig} \
+      --override-data '{"chezmoi":{"os":"${chezmoiOs}"}}' \
+      < ${home}/.chezmoitemplates/apm-sync.json > $out
   '';
+
+  # Externals (.chezmoiexternal.toml.tmpl), pinned here instead of refreshed.
+  spellFile = name: hash: set.fetchurl { url = "https://ftp.nluug.nl/pub/vim/runtime/spell/${name}"; inherit hash; };
+  # tpm only sources the plugins below; nixpkgs has no tpm.
+  tpm = set.fetchFromGitHub {
+    owner = "tmux-plugins"; repo = "tpm";
+    rev   = "e261deb1b47614eed3400089ce7197dc68acc4eb";
+    hash  = "sha256-oRKUZNyJYQXlkeQfbEYiltUEBpvdwn2SoEBWHVUNmrA=";
+  };
+  # tmux.conf's @plugin list: directory name tpm expects → nixpkgs tmuxPlugins attribute.
+  tmuxPlugins = {
+    tokyo-night-tmux   = "tokyo-night-tmux";
+    tmux-online-status = "online-status";
+    tmux-battery       = "battery";
+    vim-tmux-navigator = "vim-tmux-navigator";
+    tmux-sessionx      = "tmux-sessionx";
+    tmux-resurrect     = "resurrect";
+    tmux-continuum     = "continuum";
+    tmux-which-key     = "tmux-which-key";
+  };
+  tmuxPluginDir = attr: let p = set.tmuxPlugins.${attr}; in "${p}/share/tmux-plugins/${p.pluginName}";
+  linkRendered = path: { source = "${rendered}/${path}"; recursive = true; };
 in {
+  # programs.agentbox, off until a host enables it (init --harness, ADR 0028).
+  imports = [ agentbox.homeManagerModules.default ];
+
   options.dotfiles = {
     enable  = lib.mkEnableOption "these dotfiles, installed the Nix way";
     profile = lib.mkOption {
-      type        = lib.types.enum [ "personal" "dev-server" ];
+      type        = lib.types.enum [ "personal" "dev" "dev-server" ];
       default     = "dev-server";
       description = "Machine Profile as in .chezmoi.toml.tmpl; decides which git identities exist.";
     };
@@ -116,10 +157,30 @@ in {
       description = "Node runtime; defaults to the newest LTS line nixpkgs ships, like mise's `node = \"lts\"`.";
     };
     git.work     = lib.mkOption { type = identity; description = "Work identity (every Profile)."; };
-    git.personal = lib.mkOption { type = identity; description = "Personal identity."; };
+    git.personal = lib.mkOption { type = lib.types.nullOr identity; default = null; description = "Personal identity (personal, dev-server)."; };
+    git.client   = lib.mkOption { type = lib.types.nullOr identity; default = null; description = "Client identity (dev)."; };
+    gui          = lib.mkOption {
+      type        = lib.types.bool;
+      default     = true;
+      description = "Install the Profile's GUI Applications; false on WSL, where they run on the Windows host.";
+    };
+    sourceDir    = lib.mkOption {
+      type        = lib.types.str;
+      default     = "${config.home.homeDirectory}/dotfiles";
+      defaultText = lib.literalExpression ''"''${config.home.homeDirectory}/dotfiles"'';
+      description = "Absolute path of this repo's clone; ~/.config/nvim links into it so lazy.nvim can write lazy-lock.json.";
+    };
   };
 
   config = lib.mkIf cfg.enable {
+    assertions = map (id: {
+      assertion = cfg.git.${id} != null;
+      message   = "dotfiles.git.${id} must be set for profile ${cfg.profile}.";
+    }) identities ++ [{
+      assertion = lib.hasPrefix "/" cfg.sourceDir;
+      message   = "dotfiles.sourceDir must be an absolute path to the clone, got `${cfg.sourceDir}`.";
+    }];
+
     # git is a Bootstrap Package, not an Application.
     home.packages = lib.filter (lib.meta.availableOn host) (lib.concatMap packagesOf applications)
       ++ [ set.git ];
@@ -138,29 +199,43 @@ in {
       initExtra = builtins.readFile "${home}/dot_bashrc";
     };
 
-    home.file = {
-      ".bash_aliases".source                       = "${home}/dot_bash_aliases";
-      ".config/starship.toml".source               = "${home}/dot_config/starship.toml";
-      ".config/nvim".source                        = "${home}/dot_config/nvim";
-      # File only: tpm installs plugins/ next to it.
-      ".config/tmux/tmux.conf".source              = "${home}/dot_config/tmux/tmux.conf";
-      ".config/yazi/init.lua".source               = "${home}/dot_config/yazi/init.lua";
-      ".config/yazi/yazi.toml".source              = "${home}/dot_config/yazi/yazi.toml";
-      ".config/yazi/package.toml".source           = "${home}/dot_config/yazi/package.toml";
-      ".config/yazi/plugins/gitbranch.yazi".source = "${home}/dot_config/yazi/plugins/gitbranch.yazi";
-      # package.toml's plugin.deps, pinned via the yazi-plugins flake input instead of `ya pkg install`
-      ".config/yazi/plugins/git.yazi".source       = "${yazi-plugins}/git.yazi";
-      ".config/yazi/plugins/piper.yazi".source     = "${yazi-plugins}/piper.yazi";
-      ".config/hunk/config.toml".source            = "${home}/dot_config/hunk/config.toml";
-      ".config/helix/config.toml".source           = render "helix-config.toml" "dot_config/helix/config.toml.tmpl";
-      ".config/helix/languages.toml".source        = render "helix-languages.toml" "dot_config/helix/languages.toml.tmpl";
-      ".config/git/config".source                  = render "git-config" "dot_config/git/config.tmpl";
-      ".config/git/config.local.work".source       = render "git-config-work" "dot_config/git/config.local.work.tmpl";
-      ".config/git/config.local.personal".source   = render "git-config-personal" "dot_config/git/config.local.personal.tmpl";
-      ".config/git/hooks".source                   = gitHooks;
-    };
+    # The repo's own init.lua lives behind the writable ~/.config/nvim link;
+    # home-manager's generated one would have to be written through it.
+    xdg.configFile."nvim/init.lua".enable = lib.mkForce false;
 
-    # The Nix counterpart of the run_onchange_after_sync-apm-packages scripts
+    # The writable nvim link needs the clone; say so instead of leaving it dangling.
+    home.activation.dotfilesSourceDir = lib.hm.dag.entryBefore [ "checkLinkTargets" ] ''
+      if [ ! -d ${lib.escapeShellArg "${cfg.sourceDir}/home/dot_config/nvim"} ]; then
+        echo "dotfiles.sourceDir=${cfg.sourceDir} has no home/dot_config/nvim; clone the repo there or set dotfiles.sourceDir" >&2
+        exit 1
+      fi
+    '';
+
+    # Nerd Font from home.packages becomes visible to fontconfig.
+    fonts.fontconfig.enable = host.isLinux && installs "jetbrains-mono-nerd-font";
+
+    home.file = {
+      ".config"       = linkRendered ".config";
+      ".local"        = linkRendered ".local";
+      ".bash_aliases" = linkRendered ".bash_aliases";
+      ".zshrc"        = linkRendered ".zshrc";
+      ".zprofile"     = linkRendered ".zprofile";
+      ".zsh_aliases"  = linkRendered ".zsh_aliases";
+      ".config/nvim".source = config.lib.file.mkOutOfStoreSymlink "${cfg.sourceDir}/home/dot_config/nvim";
+      ".local/share/nvim/site/spell/de.utf-8.spl".source = spellFile "de.utf-8.spl" "sha256-c8cQfqM5hWzb6SHeuSpFk5xN5uucByYdobndGfaDo9E=";
+      ".local/share/nvim/site/spell/de.utf-8.sug".source = spellFile "de.utf-8.sug" "sha256-E9Ds+Shj2J72DNSopesqWhOg6Pm6jRxqvkerqFcUqUg=";
+      ".oh-my-zsh".source = "${set.oh-my-zsh}/share/oh-my-zsh";
+      # package.toml's plugin.deps, pinned via the yazi-plugins flake input instead of `ya pkg install`
+      ".config/yazi/plugins/git.yazi".source   = "${yazi-plugins}/git.yazi";
+      ".config/yazi/plugins/piper.yazi".source = "${yazi-plugins}/piper.yazi";
+      ".config/tmux/plugins/tpm".source = tpm;
+      # Empty and owned, so a mise config left by chezmoi cannot put mise's
+      # tools ahead of Nix's on PATH (bashrc/zshrc still run `mise activate`).
+      ".config/mise/config.toml".text = "";
+    } // lib.mapAttrs' (dir: attr: lib.nameValuePair ".config/tmux/plugins/${dir}" { source = tmuxPluginDir attr; }) tmuxPlugins
+      // lib.optionalAttrs host.isDarwin { "Library" = linkRendered "Library"; };
+
+    # The Nix counterpart of the run_onchange_after_sync-apm-packages script
     # (ADR 0026): APM writes into the harnesses' own, mutable dirs, so it runs at
     # activation, not at build time. The manifest is copied, not linked:
     # `apm compile -g` refuses a symlinked apm.yml. agents/ is copied out of the
@@ -170,23 +245,36 @@ in {
     # manifest + agents/ changes; the stamp is only written on success, and a
     # failure (name clash with an unmanaged skill, an MCP entry edited in a
     # harness) warns instead of failing the switch, so the next switch retries.
+    #
+    # With agentbox on, APM also deploys into a second, otherwise empty home, and
+    # its harness dirs (without APM's own bookkeeping) become agentbox's homeSeed,
+    # copied into every sandbox home at session start: sandboxes get exactly the
+    # repo's agent config, never native experiments or anything else of ~/.claude.
     home.activation.apm = lib.mkIf (installs "apm") (lib.hm.dag.entryAfter [ "writeBoundary" ] ''
       if [[ ! -v DRY_RUN ]]; then
         apmStamp="$HOME/.apm/.dotfiles-sync"
-        apmHash="$(${pkgs.jq}/bin/jq -r .hash ${apmSync})"
+        apmHash="$(${pkgs.jq}/bin/jq -r .hash ${apmSync})${lib.optionalString agentboxSeed " agentbox"}"
         ${pkgs.coreutils}/bin/install -Dm0644 ${apmManifest} "$HOME/.apm/apm.yml"
         if [[ "$(cat "$apmStamp" 2>/dev/null)" != "$apmHash" ]]; then
           ${pkgs.coreutils}/bin/rm -rf "${apmAgentsCopy}"
           ${pkgs.coreutils}/bin/mkdir -p "$HOME/.apm/packages"
           ${pkgs.coreutils}/bin/cp -R --no-preserve=mode ${self}/agents "${apmAgentsCopy}"
-          if (
+          # $1: the home APM deploys into.
+          apmDeploy() (
             # APM resolves ''${VAR} for Claude Code at install time; unset, the
             # reference stays in ~/.claude.json instead of the secret.
             for v in $(${pkgs.jq}/bin/jq -r '.secrets[]' ${apmSync}); do unset "$v"; done
-            export PATH="${lib.makeBinPath [ set.git ]}:$PATH"
+            export PATH="${lib.makeBinPath [ set.git ]}:$PATH" HOME="$1"
             cd "$HOME"
             ${lib.getExe set.apm-cli} install -g && ${lib.getExe set.apm-cli} compile -g
-          ); then
+          )
+          if apmDeploy "$HOME" ${lib.optionalString agentboxSeed ''&& (
+            ${pkgs.coreutils}/bin/install -Dm0644 ${apmManifest} "${agentboxApmHome}/.apm/apm.yml"
+            apmDeploy "${agentboxApmHome}" &&
+              ${pkgs.coreutils}/bin/rm -rf "${agentboxHomeSeed}" && ${pkgs.coreutils}/bin/mkdir -p "${agentboxHomeSeed}" &&
+              ${pkgs.findutils}/bin/find "${agentboxApmHome}" -mindepth 1 -maxdepth 1 ! -name '.apm*' ! -name .cache \
+                -exec ${pkgs.coreutils}/bin/cp -R {} "${agentboxHomeSeed}/" ';'
+          )''}; then
             echo "$apmHash" > "$apmStamp"
           else
             warnEcho "apm install -g failed; agent config not deployed (see above). Retried on the next switch."
@@ -194,5 +282,6 @@ in {
         fi
       fi
     '');
+    programs.agentbox.homeSeed = lib.mkIf agentboxSeed agentboxHomeSeed;
   };
 }

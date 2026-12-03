@@ -2,7 +2,10 @@
 # Asserts the chezmoi Target State rendered by CI for the macOS/Linux Target
 # matches expectations, for a given machine Profile (personal/dev/dev-server,
 # see docs/adr/0004-machine-profiles.md).
-# Usage: assert-unix.sh <dest-dir> <profile>
+# Usage: assert-unix.sh <dest-dir> <profile> [nix]
+# With `nix`, <dest-dir> is a home-manager generation's home-files: the
+# install manifests (mise, Brewfile, apt) and the Linux font external do
+# not exist there, Nix installs those Applications itself.
 #
 # Shared between the macOS and Linux CI jobs — self-detects which of the two
 # via `uname -s`, since VS Code's and iTerm2's paths differ between them.
@@ -13,6 +16,7 @@ set -uo pipefail
 
 dest="$1"
 profile="$2"
+mode="${3:-chezmoi}"
 
 os="$(uname -s)" # Darwin or Linux
 fail=0
@@ -93,6 +97,7 @@ assert_file ".config/tmux/tmux.conf"
 assert_file ".local/share/nvim/site/spell/de.utf-8.spl"
 assert_file ".local/share/nvim/site/spell/de.utf-8.sug"
 
+if [ "$mode" != nix ]; then
 # Global mise tools and their lockfile, see
 # docs/adr/0023-applications-from-one-data-file.md
 assert_file ".config/mise/config.toml"
@@ -146,6 +151,7 @@ if [ -f "$misefile" ] && grep -q '^"npm:' "$misefile"; then
 else
     ok "mise config: no npm: entries"
 fi
+fi # mode != nix
 
 # helix and hunk configs, CLI tools so on every Profile; helix's lives in
 # AppData on Windows, hunk's in ~/.config everywhere
@@ -262,7 +268,7 @@ assert_absent ".glzr"
 # docs/adr/0006-application-category-and-profile-manifests.md: macOS-only,
 # one `brew`/`cask` line per Application of the Profile with a Homebrew
 # identifier that mise does not install here (docs/adr/0023-applications-from-one-data-file.md).
-if [ "$os" = "Darwin" ]; then
+if [ "$os" = "Darwin" ] && [ "$mode" != nix ]; then
     brewfile="$dest/.config/homebrew/Brewfile"
     assert_file ".config/homebrew/Brewfile"
     while IFS= read -r id; do
@@ -324,7 +330,7 @@ fi
 # there. One package name per line, one per app in the Profile's
 # Application list that has an apt identifier (iterm2/windows-terminal
 # don't, so never expected here).
-if [ "$os" = "Linux" ]; then
+if [ "$os" = "Linux" ] && [ "$mode" != nix ]; then
     aptfile="$dest/.config/apt-packages.txt"
     assert_file ".config/apt-packages.txt"
     while IFS= read -r pkg; do
@@ -370,6 +376,35 @@ fi
 # Windows Application manifest (winget) is Windows-only, see
 # docs/adr/0006-application-category-and-profile-manifests.md
 assert_absent ".config/winget"
+
+# Nix: nvim's config is a writable link into the clone, not a store copy,
+# so lazy.nvim can write lazy-lock.json.
+if [ "$mode" = nix ]; then
+    # home-files → store link → clone; the clone need not exist where this runs.
+    nvim_target="$(readlink "$dest/.config/nvim" 2>/dev/null || true)"
+    [ -L "$nvim_target" ] && nvim_target="$(readlink "$nvim_target")"
+    case "$nvim_target" in
+    /nix/store/*|"") bad "nvim config is not a link into the clone: ${nvim_target:-missing}" ;;
+    */home/dot_config/nvim) ok "nvim config links into the clone" ;;
+    *) bad "nvim config links somewhere unexpected: $nvim_target" ;;
+    esac
+    assert_file ".config/tmux/plugins/tpm/tpm"
+    assert_file ".oh-my-zsh/oh-my-zsh.sh"
+    # Nix plugins are read-only; tmux-which-key must keep its config in XDG.
+    if grep -qx "set -g @tmux-which-key-xdg-enable 1" "$dest/.config/tmux/tmux.conf" 2>/dev/null; then
+        ok "tmux-which-key uses its XDG config"
+    else
+        bad "tmux.conf lacks set -g @tmux-which-key-xdg-enable 1"
+    fi
+    # LazyVim reads lazyvim.json straight from the clone (no create_ prefix there).
+    if [ -f "$repo/home/dot_config/nvim/lazyvim.json" ] && [ ! -e "$repo/home/dot_config/nvim/create_lazyvim.json" ]; then
+        ok "nvim/lazyvim.json is readable from the clone"
+    else
+        bad "home/dot_config/nvim/lazyvim.json missing (LazyVim extras lost on Nix)"
+    fi
+    # Owned empty, so a leftover chezmoi mise config cannot shadow Nix's tools.
+    assert_file ".config/mise/config.toml"
+fi
 
 # Yazi uses the XDG config path on macOS/Linux.
 assert_file ".config/yazi/yazi.toml"

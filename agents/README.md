@@ -32,3 +32,7 @@ agents/
   `~/.copilot` nor `~/.config/opencode`. Don't change APM-managed MCP servers
   in a harness UI (`/mcp`) either. APM then treats such an entry as foreign
   and the whole install fails. Fix: delete the entry and apply again.
+- **agentbox sandboxes** get the same package: on Nix hosts with agentbox
+  on, each switch that changes it also rebuilds `~/.apm/agentbox-seed`, which
+  agentbox copies into every sandbox home at session start. Native
+  experiments in `~/.claude` don't reach the sandboxes; put them here.

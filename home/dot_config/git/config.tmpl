@@ -35,9 +35,12 @@
 	defaultBranch = main
 
 [core]
+{{- /* nvim and delta live in WSL, not on native Windows (ADR 0028) */}}
+{{- if ne .chezmoi.os "windows" }}
 	editor = nvim
-	autocrlf = {{ if eq .chezmoi.os "windows" }}true{{ else }}input{{ end }}
 	pager = delta
+{{- end }}
+	autocrlf = {{ if eq .chezmoi.os "windows" }}true{{ else }}input{{ end }}
 	# Global hooks: commit-msg strips coding-agent attribution trailers; every
 	# hook there also runs the repo's own .git/hooks one (see hooks/run-repo-hook).
 	hooksPath = ~/.config/git/hooks
@@ -70,8 +73,10 @@
 [worktree]
 	useRelativePaths = true
 
+{{- if ne .chezmoi.os "windows" }}
 [interactive]
 	diffFilter = delta --color-only
+{{- end }}
 
 [delta]
 	navigate = true

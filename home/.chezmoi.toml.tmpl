@@ -1,5 +1,4 @@
 {{- $profile := promptChoiceOnce . "profile" "Machine profile" (list "personal" "dev" "dev-server") -}}
-{{- $devpod := promptBoolOnce . "devpod" "Is this a DevPod/devcontainer" false -}}
 
 {{- /* work identity is used on every profile (personal/dev/dev-server) */ -}}
 {{- $workName := promptStringOnce . "git.work.name" "Work git user.name" -}}
@@ -50,7 +49,6 @@ sourceDir = {{ .chezmoi.workingTree | quote }}
 
 [data]
     profile = {{ $profile | quote }}
-    devpod = {{ $devpod }}
 
 [data.git.work]
     name = {{ $workName | quote }}
