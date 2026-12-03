@@ -11,7 +11,6 @@ This repo *is* chezmoi's **Source Dir** — its `home/` folder (selected by `.ch
 | macOS | bash, zsh, tmux, git, starship, wezterm, VS Code, nvim, zed, Yazi, iTerm2 |
 | Linux / WSL | same as macOS, minus iTerm2 |
 | Native Windows | git, starship, wezterm, VS Code, nvim, zed, Yazi, tmux (via [psmux](https://github.com/psmux/psmux), plus a Windows-only `~\.psmux.conf`), Windows Terminal, a PowerShell profile — no bash/zsh/iTerm2 |
-| DevPod / devcontainer | git, nvim, starship, zsh only (opt-in, see below) |
 
 WSL is treated as the Linux Target — there's no separate WSL handling anywhere in this repo.
 
@@ -44,7 +43,6 @@ You'll be prompted once for:
 
 - **profile** — which kind of machine this is: `personal`, `dev`, or `dev-server`. Scopes which git identities you're asked for next, and which Applications get installed. Every Profile gets the CLI tools the configs rely on (delta, starship, neovim, tmux, fzf, zoxide, yazi, glow, bat, lazygit); `personal`/`dev` also get the GUI apps (wezterm, VS Code, Zed, Windows Terminal, iTerm2 — whichever apply to your OS), `dev-server` gets none of those. There's no per-app prompt or per-machine override; a machine needing a different app set needs a distinct profile. See `docs/adr/0004-machine-profiles.md`, `docs/adr/0006-application-category-and-profile-manifests.md` and `docs/adr/0008-cli-tools-are-applications.md` for the full rationale.
 - **git identity** — name + email for the git contexts your `profile` uses: `personal`+`work` for `personal`, `work`+`client` for `dev`, `personal`+`work` for `dev-server`. These generate `~/.config/git/config.local.{personal,work,client}` (only the ones your profile needs), which the tracked `~/.config/git/config` switches between automatically via `includeIf`, based on which directory you're in (`~/dev/personal/`, `~/dev/work/`, `~/dev/client/`).
-- **DevPod/devcontainer?** — answer `false` on a real machine (the default). See below for when to answer `true`.
 
 After the prompts, a `run_once_` script installs the prerequisite Bootstrap Packages (`git`, `mise`, plus Homebrew itself on macOS if it isn't already present; `git`, `mise`, and [`psmux`](https://github.com/psmux/psmux) on Windows) via your platform's package manager (`brew`/`apt`/`dnf`/`pacman` on macOS/Linux, `winget` on Windows) before the rest of the configs are applied. Docker isn't installed by this workflow on any Target — set it up by hand if you need it.
 
@@ -59,10 +57,6 @@ On the Windows Target, the same pattern installs your Profile's remaining Applic
 After the Applications and the mise tools, two more `run_onchange_after_` scripts install the plugin layers: tpm and the `@plugin`s from `tmux.conf` into `~/.config/tmux/plugins` (macOS/Linux), and the Yazi plugins pinned in `package.toml` via `ya pkg install` (every OS). Each reruns when its config file changes. See `docs/adr/0008-cli-tools-are-applications.md`.
 
 If you'd rather review what would happen before anything touches your `$HOME`, run `chezmoi init MikesterFH/dotfiles` (no `--apply`) followed by `chezmoi diff`, then `chezmoi apply` once you're happy with it.
-
-### DevPod / devcontainer
-
-Inside a DevPod container or devcontainer, answer the `devpod` prompt with `true` (or run `chezmoi init --promptBool devpod=true --apply MikesterFH/dotfiles`). This narrows the managed set down to `git`, `nvim`, `starship`, and `zsh` — no GUI-app configs, no tmux — matching what a container actually needs.
 
 ### NixOS (home-manager module)
 
@@ -139,8 +133,7 @@ On Windows, `home/.chezmoiscripts/windows/run_after_copy-nvim-windows.ps1.tmpl` 
 `AppData\Local\nvim`. Make future changes in the Source Dir rather than only in
 that local copy.
 
-`dot_psmux.conf` deploys to `~\.psmux.conf` on native Windows only (not WSL or
-DevPod). psmux reads it before the legacy `~\.tmux.conf`, which is left untouched.
+`dot_psmux.conf` deploys to `~\.psmux.conf` on native Windows only (not WSL). psmux reads it before the legacy `~\.tmux.conf`, which is left untouched.
 It preserves the `Ctrl+f` prefix, Neovim-aware `Ctrl+h/j/k/l` navigation, network
 status and clock, without the battery plugin or vim-navigator background poller.
 Reload it with `Ctrl+f`, then `r`. The conditional navigation requires psmux 3.4+.
@@ -171,7 +164,7 @@ terminal after the first apply so Yazi inherits the updated environment.
 .chezmoiroot          # contains "home": chezmoi reads its Source State from home/
 home/                 # mirrors $HOME
   dot_*, private_*, *.tmpl, AppData/, Library/, Documents/
-  .chezmoiignore      # per OS / Profile / DevPod: what actually gets deployed
+  .chezmoiignore      # per OS / Profile: what actually gets deployed
   .chezmoi.toml.tmpl  # the init prompts described above
   .chezmoitemplates/  # shared template partials (VS Code/zed settings reused across OS paths)
   .chezmoiscripts/    # run_* scripts, grouped by OS; creates no directory in $HOME

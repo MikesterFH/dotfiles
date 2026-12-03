@@ -14,7 +14,6 @@
 # here for it.
 [data]
     profile = "personal"
-    devpod = false
 
 [data.git.personal]
     name = "CI Runner"

@@ -61,7 +61,6 @@ let
   chezmoiConfig = pkgs.writeText "chezmoi.json" (builtins.toJSON {
     data = {
       inherit (cfg) profile;
-      devpod = false;
       git = { inherit (cfg.git) work personal; };
     };
   });

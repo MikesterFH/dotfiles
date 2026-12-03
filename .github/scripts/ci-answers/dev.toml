@@ -5,7 +5,6 @@
 # prompted for, so nothing to seed here for it.
 [data]
     profile = "dev"
-    devpod = false
 
 [data.git.work]
     name = "CI Runner"

@@ -17,10 +17,6 @@
 # manifest itself — has already been written. No Bootstrap-installed
 # package manager is required first: winget ships with Windows already.
 #
-# No separate devpod exclusion needed here (unlike the Linux Application
-# script) — devpod is always .chezmoi.os "linux", so this Windows-only
-# script can never run in a devpod context in the first place.
-#
 # Rerun trigger: hash of the rendered manifest, so a changed package
 # identifier reruns this script too, not only a changed Application list.
 # manifest sha256: {{ includeTemplate "dot_config/winget/packages.json.tmpl" . | sha256sum }}

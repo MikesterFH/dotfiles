@@ -6,7 +6,7 @@
 # that Target+Profile combination.
 #
 # `chezmoi init` normally prompts for the data in .chezmoi.toml.tmpl
-# (profile, git identities, devpod). The per-Profile Application list is
+# (profile, git identities). The per-Profile Application list is
 # derived from `profile`, not prompted for. CI pre-seeds chezmoi's own
 # config file with the prompted answers before `init` runs — promptStringOnce/
 # promptBoolOnce/promptChoiceOnce read straight from that file, which

@@ -29,5 +29,5 @@ Software a machine needs beyond the Bootstrap Package minimum — CLI tools the 
 _Avoid_: package, tool (when meaning this specifically), Bootstrap Package (see above)
 
 **Profile**:
-A `chezmoi init` prompt (`personal` | `dev` | `dev-server`) scoping which git identities, GUI configs, and Applications a given physical machine gets, orthogonal to the Target and to `devpod`. Deviation within a Profile isn't supported — two machines needing different Applications need two distinct Profiles (e.g. `personal-laptop`, `personal-desktop`), not a per-machine override. See `docs/adr/0004-machine-profiles.md` and `docs/adr/0006-application-category-and-profile-manifests.md`.
+A `chezmoi init` prompt (`personal` | `dev` | `dev-server`) scoping which git identities, GUI configs, and Applications a given physical machine gets, orthogonal to the Target. Deviation within a Profile isn't supported — two machines needing different Applications need two distinct Profiles (e.g. `personal-laptop`, `personal-desktop`), not a per-machine override. See `docs/adr/0004-machine-profiles.md` and `docs/adr/0006-application-category-and-profile-manifests.md`.
 _Avoid_: environment, mode, setup type

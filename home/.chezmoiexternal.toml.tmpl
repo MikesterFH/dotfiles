@@ -19,9 +19,8 @@
        icons expect. macOS and Windows install it as an Application through
        the Brewfile cask / winget manifest; apt has no Nerd Font package, so
        it comes from the Nerd Fonts release here. fontconfig picks up the new
-       directory under ~/.local/share/fonts on its own. Not in devpod, which
-       has no display. See docs/adr/0011-nvim-toolchain.md. */ -}}
-{{- if and (eq .chezmoi.os "linux") (has "jetbrains-mono-nerd-font" $appNames) (not .devpod) }}
+       directory under ~/.local/share/fonts on its own. See docs/adr/0011-nvim-toolchain.md. */ -}}
+{{- if and (eq .chezmoi.os "linux") (has "jetbrains-mono-nerd-font" $appNames) }}
 
 [".local/share/fonts/JetBrainsMonoNerdFont"]
     type = "archive"
