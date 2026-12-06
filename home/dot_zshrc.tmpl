@@ -4,9 +4,18 @@
 
 # -- nix ------------------------------------------------------------------
 
+{{ if eq .chezmoi.os "darwin" -}}
+# nix-darwin sets up the environment itself (/etc/zshenv); only source the
+# installer's script on a Mac without it, else it puts the installer's older
+# nix ahead of /run/current-system/sw/bin.
+if [ -z "${__NIX_DARWIN_SET_ENVIRONMENT_DONE-}" ] && [ -e '/nix/var/nix/profiles/default/etc/profile.d/nix-daemon.sh' ]; then
+  . '/nix/var/nix/profiles/default/etc/profile.d/nix-daemon.sh'
+fi
+{{- else -}}
 if [ -e '/nix/var/nix/profiles/default/etc/profile.d/nix-daemon.sh' ]; then
   . '/nix/var/nix/profiles/default/etc/profile.d/nix-daemon.sh'
 fi
+{{- end }}
 
 # -- mise ---------------------------------------------------------------------
 
