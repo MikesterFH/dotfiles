@@ -46,7 +46,7 @@ You'll be prompted once for:
 
 After the prompts, a `run_once_` script installs the prerequisite Bootstrap Packages (`git`, `mise`, plus Homebrew itself on macOS if it isn't already present; PowerShell 7 and `git` on Windows) via your platform's package manager (`brew`/`apt`/`dnf`/`pacman` on macOS/Linux, `winget` on Windows) before the rest of the configs are applied. Docker isn't installed by this workflow on any Target — set it up by hand if you need it.
 
-Every Application is declared once in `home/.chezmoidata/applications.toml`. CLI tools with a mise backend are installed by mise from `~/.config/mise/config.toml` on every OS, except where mise has no build for the platform; everything else comes from the platform's package manager below. Their versions are locked in `home/dot_config/mise/mise.lock` (deployed next to the config, installed with `mise install --locked`), so every machine gets the same build; `mise upgrade` doesn't change them, a new lockfile through `chezmoi update` does. The `bump lockfiles` workflow opens that lockfile as a PR every Monday, together with the updated `nixpkgs-unstable` for the Nix module, and its drift report compares both paths' versions (the `drift report` workflow runs the same check on every PR touching a lockfile). After adding, removing or re-pinning a mise Application, regenerate the lockfile with `.github/scripts/mise-lock.sh` (on Linux or macOS, not NixOS) or the `mise lock` workflow on your branch; CI's `mise-lock` check fails until then.
+Every Application is declared once in `home/.chezmoidata/applications.toml`. On the old chezmoi path for macOS and Linux, CLI tools with a mise backend are installed by mise from `~/.config/mise/config.toml`, except where mise has no build for the platform (Nix hosts take every Application from its `nix` field, native Windows gets only GUI Applications); everything else comes from the platform's package manager below. Their versions are locked in `home/dot_config/mise/mise.lock` (deployed next to the config, installed with `mise install --locked`), so every machine gets the same build; `mise upgrade` doesn't change them, a new lockfile through `chezmoi update` does. The `bump lockfiles` workflow opens that lockfile as a PR every Monday, together with the updated `nixpkgs-unstable` for the Nix module, and its drift report compares both paths' versions (the `drift report` workflow runs the same check on every PR touching a lockfile). After adding, removing or re-pinning a mise Application, regenerate the lockfile with `.github/scripts/mise-lock.sh` (on Linux or macOS, not NixOS) or the `mise lock` workflow on your branch; CI's `mise-lock` check fails until then.
 
 On the macOS Target, once Bootstrap and the rest of the Managed Files have run, a `run_onchange_after_` script installs your Profile's remaining Applications (CLI tools mise does not install there, e.g. poppler and ffmpeg; wezterm, VS Code, Zed, iTerm2 as casks) via `brew bundle` against a Homebrew manifest rendered to `~/.config/homebrew/Brewfile`. Since it's `run_onchange_`, editing the Application list and re-running `chezmoi apply` picks up newly-added apps on an already-provisioned machine too, not just on a fresh install.
 
@@ -69,7 +69,7 @@ Later: edit `~/.config/dotfiles/local.nix` for machine-specific additions, `nix 
 
 ### NixOS (home-manager module)
 
-On a NixOS host chezmoi never runs: add this repo as a flake input and import `homeManagerModules.default` (`nix/home-module.nix`, ADR 0021). It installs the Profile's Applications from their `nix` field in `applications.toml` and links or renders the configs from `home/`:
+On a NixOS host there is no chezmoi install path (the module only runs `chezmoi apply` at build time to render the configs): add this repo as a flake input and import `homeManagerModules.default` (`nix/home-module.nix`, ADR 0021). It installs the Profile's Applications from their `nix` field in `applications.toml` and links or renders the configs from `home/`:
 
 ```nix
 dotfiles = {
@@ -124,19 +124,9 @@ chezmoi update             # git pull in the Source Dir, then apply
 
 If chezmoi warns `config file template has changed, run chezmoi init to regenerate config file`, run `chezmoi init` (it re-renders `~/.config/chezmoi/chezmoi.toml` from `.chezmoi.toml.tmpl` without asking again for answers it already has), then `chezmoi apply`. Skipping it leaves the config's data stale (Profile answers, git identities); the Application list itself comes from `applications.toml` and is always current.
 
-Package managers never remove what they installed before, so after the switch of the CLI tools to mise (ADR 0023) an existing machine keeps its old copies. Once `mise ls` shows nothing missing and `which -a <tool>` lists the mise path first, remove them and old mise versions:
-
-```sh
-mise prune --yes
-# macOS: keep eza (no macOS build in mise) and any formula `brew uses --installed <name>` lists a dependant for
-brew uninstall bat fd fzf glow helix hunk jq lazygit starship tmux yazi zoxide git-delta uv resvg sevenzip cmake imagemagick tree-sitter ripgrep
-# Linux (Debian family)
-sudo apt remove tmux cmake 7zip jq
-```
+On a Nix host, old Homebrew, apt and mise copies of CLI tools stay installed until you remove them; the cleanup is tracked in #63.
 
 Native Windows is GUI-only since ADR 0028: its CLI tools (`mise`, `psmux` and the winget CLI packages) are no longer managed there and can be uninstalled.
-
-`brew uninstall` refuses a formula another one still needs; leave that one installed.
 
 ### Yazi previews
 
@@ -165,7 +155,7 @@ home/                 # mirrors $HOME
 agents/               # own APM package: skills etc. for every agent harness (ADR 0026)
 keyboard/             # Corne ZMK config (ADR 0025)
 nix/                  # never deployed by chezmoi
-  home-module.nix     # home-manager module for NixOS (ADR 0021)
+  home-module.nix     # home-manager module for every Nix host (ADR 0021, 0028)
   ci/                 # minimal consumer of the module, built by CI
   darwin/             # nix-darwin config for the Mac's Nix setup (ADR 0027)
 docs/  .github/       # ADRs, agent docs, CI
