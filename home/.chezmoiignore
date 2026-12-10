@@ -132,6 +132,12 @@ AppData/Local/Packages/Microsoft.WindowsTerminal_8wekyb3d8bbwe
 Library/Application Support/iTerm2
 {{ end }}
 
+# TUIOS trial (issue #64): CLI, but only where it is an Application.
+{{ if not (has "tuios" $appNames) }}
+.config/tuios
+.config/cheatsheet/tuios.txt
+{{ end }}
+
 # Global APM manifest, deployed into the agent harnesses by the
 # sync-apm-packages scripts (docs/adr/0026-agent-config-via-apm.md). Only
 # where apm is an Application.
