@@ -13,6 +13,13 @@ if vim.env.TMUX then
   keymap.set("n", "<C-l>", "<Cmd>NvimTmuxNavigateRight<CR>", { silent = true })
   keymap.set("n", "<C-\\>", "<Cmd>NvimTmuxNavigateLastActive<CR>", { silent = true })
   keymap.set("n", "<C-Space>", "<Cmd>NvimTmuxNavigateNavigateNext<CR>", { silent = true })
+elseif vim.env.TUIOS_PANE_ID then
+  local nav = require("tuios-nvim-navigator")
+  for lhs, dir in pairs({ ["<C-h>"] = "left", ["<C-j>"] = "down", ["<C-k>"] = "up", ["<C-l>"] = "right" }) do
+    keymap.set("n", lhs, function()
+      nav.navigate(dir)
+    end, { desc = "Go to " .. dir .. " window or TUIOS pane", silent = true })
+  end
 else
   local splits = require("smart-splits")
   keymap.set("n", "<C-h>", splits.move_cursor_left, { desc = "Go to left window", silent = true })

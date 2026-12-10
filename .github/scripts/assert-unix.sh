@@ -159,6 +159,21 @@ assert_file ".config/helix/config.toml"
 assert_file ".config/helix/languages.toml"
 assert_file ".config/hunk/config.toml"
 
+# TUIOS trial next to tmux (issue #64): dev and dev-server only. Fixed per
+# Profile, so a lost manifest entry fails here too.
+if [ "$profile" = "personal" ]; then
+    assert_absent ".config/tuios"
+    assert_absent ".config/cheatsheet/tuios.txt"
+else
+    assert_file ".config/tuios/config.toml"
+    assert_absent ".config/tuios/README.md"
+    if jq -e 'any(.[]; .name == "tuios")' <<<"$apps_json" >/dev/null; then
+        ok "Application tuios in $profile"
+    else
+        bad "Application tuios missing from $profile"
+    fi
+fi
+
 # Agent harness config via APM (docs/adr/0026-agent-config-via-apm.md): the
 # global manifest points at the repo's agents/ package by absolute path and
 # names the three harnesses; apm itself is a pinned mise tool. The lockfile
@@ -264,6 +279,7 @@ else
         assert_file ".config/aerospace/aerospace.toml"
         assert_file ".config/aerospace/keys.sh"
         assert_file ".config/cheatsheet/raycast/shortcuts.sh"
+        [ "$profile" = dev ] && assert_file ".config/cheatsheet/tuios.txt"
     else
         assert_file ".config/Code/User/settings.json"
         assert_absent ".config/aerospace"
