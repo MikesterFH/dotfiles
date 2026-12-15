@@ -78,6 +78,12 @@ Documents
 .config/apt-packages.txt
 {{ end }}
 
+# WSL only: git credential forwarding to the Windows host's Git Credential
+# Manager, see docs/adr/0029-wsl-git-credentials-via-windows-gcm.md.
+{{ if not .wsl }}
+.config/git/credential-manager-wsl
+{{ end }}
+
 # Machine Profile (chezmoi init --promptChoiceOnce profile=personal|dev|dev-server,
 # see docs/adr/0004-machine-profiles.md): narrows which git identity
 # config.local.* files exist to match which [data.git.*] tables

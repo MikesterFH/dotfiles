@@ -1,6 +1,13 @@
 {{- $profile := promptChoiceOnce . "profile" "Machine profile" (list "personal" "dev" "dev-server") -}}
 {{- $devpod := promptBoolOnce . "devpod" "Is this a DevPod/devcontainer" false -}}
 
+{{- /* WSL is the Linux Target, detected (not prompted) only for git's
+       credential forwarding to the Windows host's Git Credential Manager,
+       see docs/adr/0029-wsl-git-credentials-via-windows-gcm.md. A devpod
+       container on a WSL-backed Docker shares the WSL kernel, so it is
+       excluded explicitly. */ -}}
+{{- $wsl := and (eq .chezmoi.os "linux") (not $devpod) (.chezmoi.kernel.osrelease | lower | contains "microsoft") -}}
+
 {{- /* work identity is used on every profile (personal/dev/dev-server) */ -}}
 {{- $workName := promptStringOnce . "git.work.name" "Work git user.name" -}}
 {{- $workEmail := promptStringOnce . "git.work.email" "Work git user.email" -}}
@@ -43,6 +50,7 @@ sourceDir = {{ .chezmoi.workingTree | quote }}
 [data]
     profile = {{ $profile | quote }}
     devpod = {{ $devpod }}
+    wsl = {{ $wsl }}
 
 [data.git.work]
     name = {{ $workName | quote }}

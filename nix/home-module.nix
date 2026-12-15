@@ -62,6 +62,8 @@ let
     data = {
       inherit (cfg) profile;
       devpod = false;
+      # No WSL credential forwarding: the wrapper it points at is not deployed here.
+      wsl = false;
       git = { inherit (cfg.git) work personal; };
     };
   });

@@ -13,7 +13,7 @@ This repo *is* chezmoi's **Source Dir** — its `home/` folder (selected by `.ch
 | Native Windows | git, starship, wezterm, VS Code, nvim, zed, Yazi, tmux (via [psmux](https://github.com/psmux/psmux), plus a Windows-only `~\.psmux.conf`), Windows Terminal, a PowerShell profile — no bash/zsh/iTerm2 |
 | DevPod / devcontainer | git, nvim, starship, zsh only (opt-in, see below) |
 
-WSL is treated as the Linux Target — there's no separate WSL handling anywhere in this repo.
+WSL is treated as the Linux Target. The one exception: git uses the Windows host's Git Credential Manager (from Git for Windows, installed via `winget.exe` if missing), so WSL and Windows share one login — see `docs/adr/0029-wsl-git-credentials-via-windows-gcm.md`.
 
 ## Installing chezmoi
 
