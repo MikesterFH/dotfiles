@@ -17,7 +17,7 @@ A file chezmoi copies from the Source Dir into the Target State. The default for
 _Avoid_: symlinked file, linked config
 
 **Windows Target**:
-Native Windows (PowerShell), one of the three deployment targets and the only one chezmoi still installs: GUI Applications and Windows-side configs only. WSL is classified as the Linux Target, not the Windows Target; on client machines it runs NixOS-WSL (ADR 0028).
+Native Windows (PowerShell), one of the three deployment targets and the only one chezmoi still installs: GUI Applications and Windows-side configs only. WSL is classified as the Linux Target, not the Windows Target; on client machines it runs NixOS-WSL (ADR 0028). Its one special case is git credentials, forwarded to the Windows host's Git Credential Manager (`docs/adr/0029-wsl-git-credentials-via-windows-gcm.md`).
 _Avoid_: Windows (ambiguous alone), WSL Target
 
 **Bootstrap Package**:

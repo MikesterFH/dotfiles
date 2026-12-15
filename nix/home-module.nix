@@ -65,6 +65,8 @@ let
   chezmoiConfig = pkgs.writeText "chezmoi.json" (builtins.toJSON {
     data = {
       inherit (cfg) profile;
+      # Git credentials through the Windows host's GCM (ADR 0029).
+      inherit (cfg) wsl;
       git = lib.genAttrs identities (id: cfg.git.${id});
       # APM fails on a read-only local package, so the manifest points at the
       # writable copy home.activation.apm makes of ${self}/agents.
