@@ -57,6 +57,8 @@ bindkey '^[[B' history-search-forward
 
 command -v zoxide &>/dev/null && eval "$(zoxide init zsh)"
 command -v starship &>/dev/null && eval "$(starship init zsh)"
+# A project's dev shell on cd (docs/adr/0030-devshells-with-direnv.md)
+command -v direnv &>/dev/null && eval "$(direnv hook zsh)"
 
 # -- wezterm ------------------------------------------------------------------
 

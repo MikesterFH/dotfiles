@@ -117,6 +117,10 @@ chmod u+w "$dir/flake.nix"
   echo "  homeDirectory = $(nixstr "$HOME");"
   echo "  profile       = $(nixstr "$profile");"
   echo "  sourceDir     = $(nixstr "$source_dir");"
+  # Ubuntu & co. on WSL; the NixOS-WSL template needs no flag.
+  if [ "$platform" = home ]; then
+    echo "  wsl           = $([ -n "${WSL_DISTRO_NAME:-}" ] && echo true || echo false);"
+  fi
   # NixOS-WSL: keep the release the distro was installed with.
   if [ "$platform" = wsl ]; then
     sv="$( (nixos-version 2>/dev/null || true) | cut -c1-5)"

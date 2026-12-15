@@ -31,6 +31,9 @@
     # files, so consumers of the other outputs never fetch nix-darwin.
     darwinModules.mmbp.imports = [ ./nix/darwin/configuration.nix ./nix/darwin/homebrew.nix ];
 
+    # `nix flake init -t github:MikesterFH/dotfiles`: a project dev shell (ADR 0030).
+    templates.default = { path = ./nix/templates/devshell; description = "Dev shell loaded by direnv"; };
+
     # `nix run github:MikesterFH/dotfiles#init`: writes the per-machine flake.
     apps = nixpkgs-unstable.lib.genAttrs [ "x86_64-linux" "aarch64-linux" "aarch64-darwin" ] (system:
       let pkgs = nixpkgs-unstable.legacyPackages.${system}; in {

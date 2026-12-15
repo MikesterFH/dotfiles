@@ -65,9 +65,22 @@ If you'd rather review what would happen before anything touches your `$HOME`, r
 1. Install Nix (the [Determinate installer](https://install.determinate.systems)); on a client machine import NixOS-WSL instead, or use Ubuntu from the Store plus the installer if custom distros are not allowed.
 2. Clone this repo to `~/dotfiles` (or pass `--source-dir`): `~/.config/nvim` links into the clone.
 3. Run `nix run github:MikesterFH/dotfiles#init`. It asks the Profile and git identities and writes a private flake to `~/.config/dotfiles/`. Behind a client's TLS-intercepting proxy pass `--ca-cert corp.pem --proxy http://…` (NixOS-WSL only), and for this first run export `NIX_SSL_CERT_FILE=corp.pem` and `https_proxy` (keep them through `sudo -E`), since Nix trusts the cert only after the system switch. To run AI agents isolated with [agentbox](https://github.com/MikesterFH/agentbox) (microVM or bwrap on Linux/WSL, Seatbelt on macOS), add `--harness claude-code --harness copilot …`: `init` switches it on in `identity.nix` and prints the `agentbox login` commands. Per-project `strict` mode goes into `local.nix` as `home.programs.agentbox.projects."/path".mode = "strict";`. A company LiteLLM gateway for pi and opencode goes there too: `home.programs.agentbox.litellm = { url = "https://litellm.corp.example"; caFile = ./corp-ca.pem; };`, then `agentbox login litellm`.
+   On WSL, install Git for Windows on the host (`winget install --id Git.Git -e`, or apply these dotfiles there with chezmoi): git in WSL uses its Credential Manager.
 4. On a Linux/WSL host that had the chezmoi setup, mise's tools would otherwise stay ahead of Nix's on PATH; the module owns an empty `~/.config/mise/config.toml` (the old one is kept as `.pre-nix`), and `mise implode` removes mise entirely. Run the commands `init` prints: `sudo darwin-rebuild switch …` on the Mac; `sudo nixos-rebuild switch …` and then `nix run github:nix-community/home-manager -- switch -b pre-nix …` on NixOS-WSL; only the latter elsewhere. Files chezmoi wrote before are kept as `*.pre-nix`.
 
 Later: edit `~/.config/dotfiles/local.nix` for machine-specific additions, `nix flake update` in that directory to move to a newer dotfiles revision, `init --force` to change the answers. Rollback is the previous generation (`home-manager generations`, `darwin-rebuild --list-generations`).
+
+### Adding tools and settings on a Nix host
+
+- **Every machine:** an entry in `home/.chezmoidata/applications.toml` (its `nix` field).
+- **This machine:** `~/.config/dotfiles/local.nix`, home-manager options under `home`, NixOS options under `system` (NixOS-WSL only), e.g. `home = { programs.htop.enable = true; };`. For packages write `home` as a module: `home = { pkgs, ... }: { home.packages = [ pkgs.azure-cli ]; };`.
+- **One project:** a dev shell that direnv loads on `cd` (`docs/adr/0030-devshells-with-direnv.md`):
+
+  ```sh
+  nix flake init -t github:MikesterFH/dotfiles   # writes flake.nix and .envrc
+  git add flake.nix .envrc                       # a flake only sees tracked files
+  direnv allow
+  ```
 
 ### NixOS (home-manager module)
 
@@ -159,6 +172,7 @@ keyboard/             # Corne ZMK config (ADR 0025)
 nix/                  # never deployed by chezmoi
   home-module.nix     # home-manager module for every Nix host (ADR 0021, 0028)
   ci/                 # minimal consumer of the module, built by CI
+  templates/          # `nix flake init -t`: project dev shell (ADR 0030)
   darwin/             # nix-darwin config for the Mac's Nix setup (ADR 0027)
 docs/  .github/       # ADRs, agent docs, CI
 ```
