@@ -9,3 +9,5 @@
 **Update:** neovim and tree-sitter-cli now come from mise on every OS, pinned (ADR 0013); on Linux they are no longer at `latest`.
 
 **Update:** superseded by ADR 0023, which extends mise for CLI tools to macOS and Windows and moves tmux, cmake, 7zip and jq from apt to mise.
+
+**Update (2026-12-03):** DevPod support was removed; the `devpod` flag and every guard on it are gone.

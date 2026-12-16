@@ -1,4 +1,4 @@
-{{- if and (ne .chezmoi.os "windows") (not .devpod) -}}
+{{- if ne .chezmoi.os "windows" -}}
 #!/usr/bin/env bash
 # =============================================================================
 # chezmoi run_onchange_after script: installs the Yazi plugins pinned in
@@ -9,8 +9,8 @@
 # package.toml sha256: {{ include "dot_config/yazi/package.toml" | sha256sum }}
 #
 # Sorts after the darwin/ and linux/ Application installs and the mise-tools
-# script, so yazi (and its `ya` CLI) is already installed by then. macOS/Linux only, and not on devpod
-# (no yazi config there, see .chezmoiignore); Windows has its own sibling.
+# script, so yazi (and its `ya` CLI) is already installed by then. macOS/Linux only;
+# Windows has its own sibling.
 # =============================================================================
 set -euo pipefail
 

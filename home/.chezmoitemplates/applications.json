@@ -10,7 +10,8 @@
 {{- $arch := .chezmoi.arch -}}
 {{- $apps := list -}}
 {{- range .application -}}
-{{-   if has $.profile .profiles -}}
+{{- /* Native Windows is GUI-only; its CLI tools live in WSL. */ -}}
+{{-   if and (has $.profile .profiles) (or (ne $os "windows") (eq .kind "gui")) -}}
 {{-     $osOk := or (not (hasKey . "mise_os")) (has $os .mise_os) -}}
 {{-     $archOk := or (not (hasKey . "mise_arch")) (not (hasKey .mise_arch $os)) (has $arch (index .mise_arch $os)) -}}
 {{-     $apps = append $apps (merge (dict "via_mise" (and (hasKey . "mise") $osOk $archOk)) .) -}}
