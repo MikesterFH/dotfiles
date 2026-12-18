@@ -9,3 +9,5 @@
 - `.bashrc` puts `~/.local/bin` and `~/.opencode/bin` on `PATH` before activating mise. A WSL login shell reads `~/.bash_profile` instead of `~/.profile` once an installer (bun, cargo) has created it, which left mise, and with it every mise-installed CLI tool, off `PATH`.
 
 **Consequences:** supersedes the WezTerm part of ADR 0015; Windows Terminal is unchanged. WSL tabs start the distribution's login shell, which runs the managed `.bashrc` (or `.zshrc` after `chsh`). `~/.bash_profile` stays unmanaged, since installers append to it.
+
+**Update (ADR 0031):** WezTerm no longer starts through the `persistent` unix domain, so there is no mux server any more; `wsl.exe` stays a local program.

@@ -95,8 +95,8 @@ elseif fs.platform().is_win then
   Config.wsl_domains = get_wsl_domains()
 
   -- Prefer WSL as default shell; fall back to PowerShell when no WSL
-  -- distribution is installed. wsl.exe is launched as a local program because
-  -- the mux server (default_gui_startup_args) only knows the local domain.
+  -- distribution is installed. wsl.exe is launched as a local program, so all
+  -- panes stay in the local domain (docs/adr/0022, 0031).
   local wsl_domain = Config.wsl_domains[1]
   if wsl_domain then
     local wsl_args = { "wsl.exe", "-d", wsl_domain.distribution, "--cd", "~" }
@@ -116,10 +116,8 @@ Config.initial_rows = 40
 -- ref: https://wezfurlong.org/wezterm/config/lua/SshDomain.html
 Config.ssh_domains = {}
 
--- ref: https://wezfurlong.org/wezterm/multiplexing.html#unix-domains
-Config.unix_domains = {
-  { name = "persistent" },
-}
-Config.default_gui_startup_args = { "connect", "persistent" }
+-- No unix domain and no default_gui_startup_args: the GUI keeps its panes in
+-- its own process, no wezterm-mux-server runs in the background. Sessions
+-- that outlive the window live in tmux (docs/adr/0031).
 
 return Config

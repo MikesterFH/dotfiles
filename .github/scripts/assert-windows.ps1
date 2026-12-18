@@ -90,6 +90,7 @@ Assert-Absent ".oh-my-zsh"
 Assert-Absent ".config\aerospace"
 Assert-Absent ".config\cheatsheet"
 Assert-FileExists ".psmux.conf"
+Assert-FileExists ".wslconfig"
 
 $psmuxConfig = Get-Content -LiteralPath (Join-Path $Dest ".psmux.conf") -Raw -ErrorAction SilentlyContinue
 if ($psmuxConfig -notmatch 'source-file ~/\.psmux\.conf' -or
@@ -317,6 +318,7 @@ if (Test-Path -Path $gitConfigPath -PathType Leaf) {
     $script:failed = $true
 }
 Assert-Absent ".config\git\credential-manager-wsl"
+Assert-Absent ".cargo\config.toml"
 
 # SKIP_FILES/SKIP_DIRS (from .chezmoiignore) must not have leaked through.
 # Kept in sync by hand with the catch-all list at the bottom of

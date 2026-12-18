@@ -10,10 +10,13 @@ This repo *is* chezmoi's **Source Dir** — its `home/` folder (selected by `.ch
 | --- | --- |
 | macOS | bash, zsh, tmux, git, starship, wezterm, VS Code, nvim, zed, Yazi, iTerm2 |
 | Linux / WSL | same as macOS, minus iTerm2 |
-| Native Windows | git, starship, wezterm, VS Code, nvim, zed, Yazi, tmux (via [psmux](https://github.com/psmux/psmux), plus a Windows-only `~\.psmux.conf`), Windows Terminal, a PowerShell profile — no bash/zsh/iTerm2 |
+| Native Windows | git, starship, wezterm, VS Code, nvim, zed, Yazi, tmux (via [psmux](https://github.com/psmux/psmux), plus a Windows-only `~\.psmux.conf`), Windows Terminal, a PowerShell profile, `~\.wslconfig` — no bash/zsh/iTerm2 |
 | DevPod / devcontainer | git, nvim, starship, zsh only (opt-in, see below) |
 
-WSL is treated as the Linux Target. The one exception: git uses the Windows host's Git Credential Manager (from Git for Windows, installed via `winget.exe` if missing), so WSL and Windows share one login — see `docs/adr/0029-wsl-git-credentials-via-windows-gcm.md`.
+WSL is treated as the Linux Target, with two exceptions:
+
+- git uses the Windows host's Git Credential Manager (from Git for Windows, installed via `winget.exe` if missing), so WSL and Windows share one login — see `docs/adr/0029-wsl-git-credentials-via-windows-gcm.md`.
+- Resource limits, so builds and agents can't fill C: — see `docs/adr/0032-wsl-resource-limits.md`. `~\.wslconfig` caps new distros' virtual disks at 150 GB; inside WSL a `run_onchange_` script (sudo) sets `vm.swappiness=10`, mounts a 60 GB build area at `/mnt/build`, installs a daily `build-cache-cleanup` timer and a `disk-usage-warning` that `.bashrc`/`.zshrc` run at 80 % usage; `~/.cargo/config.toml` builds into `/mnt/build`. An existing distro is capped once by hand from PowerShell: `wsl --shutdown`, then `wsl --manage <distro> --resize 150GB`.
 
 ## Installing chezmoi
 

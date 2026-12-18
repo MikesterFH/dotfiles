@@ -3,7 +3,7 @@
 # Target: vscode's settings live at a different real path per OS (macOS:
 # Library/, Linux: .config/Code, Windows: AppData); the iTerm2 Dynamic
 # Profile (Library/), AeroSpace (.config/aerospace), GlazeWM and Zebar
-# (.glzr) and PowerShell profile (.config/powershell, stubbed into
+# (.glzr), .wslconfig and PowerShell profile (.config/powershell, stubbed into
 # Documents/ by a run_after script) are single-OS only;
 # zed and helix live at .config/<app> everywhere except Windows
 # (AppData/Roaming/Zed, AppData/Roaming/helix);
@@ -19,6 +19,7 @@
 # safe, not a guess.
 {{ if eq .chezmoi.os "darwin" }}
 .psmux.conf
+.wslconfig
 .glzr
 .config/Code
 AppData
@@ -28,6 +29,7 @@ Documents
 .config/winget
 {{ else if eq .chezmoi.os "linux" }}
 .psmux.conf
+.wslconfig
 .glzr
 .config/aerospace
 .config/cheatsheet
@@ -54,6 +56,7 @@ Library
 .config/apt-packages.txt
 {{ else }}
 .psmux.conf
+.wslconfig
 .glzr
 .config/aerospace
 .config/cheatsheet
@@ -79,9 +82,12 @@ Documents
 {{ end }}
 
 # WSL only: git credential forwarding to the Windows host's Git Credential
-# Manager, see docs/adr/0029-wsl-git-credentials-via-windows-gcm.md.
+# Manager, see docs/adr/0029-wsl-git-credentials-via-windows-gcm.md; and the
+# cargo config pointing builds at the size-capped /mnt/build, see
+# docs/adr/0032-wsl-resource-limits.md.
 {{ if not .wsl }}
 .config/git/credential-manager-wsl
+.cargo/config.toml
 {{ end }}
 
 # Machine Profile (chezmoi init --promptChoiceOnce profile=personal|dev|dev-server,
