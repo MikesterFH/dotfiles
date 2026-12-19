@@ -15,7 +15,7 @@ local function wsl_distro()
   return domains[1] and domains[1].distribution
 end
 
----WSL shells run as a local `wsl.exe` program inside the mux server, so a plain
+---WSL shells run as a local `wsl.exe` program in the local domain, so a plain
 ---spawn would start `wsl.exe --cd ~`. A WSL shell reports a Linux path via OSC 7
 ---(Windows shells report `/C:/...`), use it to start WSL in the same directory.
 local function wsl_args(pane)

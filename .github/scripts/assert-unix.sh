@@ -214,6 +214,7 @@ fi
 
 # Windows-only paths must not appear on macOS/Linux
 assert_absent ".psmux.conf"
+assert_absent ".wslconfig"
 assert_absent ".config/powershell/profile.ps1"
 assert_absent "AppData"
 assert_absent "AppData/Local/Packages/Microsoft.WindowsTerminal_8wekyb3d8bbwe/LocalState/settings.json"
@@ -446,6 +447,7 @@ else
     bad "expected file missing: .config/git/config"
 fi
 assert_absent ".config/git/credential-manager-wsl"
+assert_absent ".cargo/config.toml"
 
 # SKIP_FILES/SKIP_DIRS (from .chezmoiignore) must not have leaked through.
 # Kept in sync by hand with the catch-all list at the bottom of

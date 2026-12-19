@@ -124,6 +124,9 @@ command -v direnv &>/dev/null && eval "$(direnv hook bash)"
 # esp toolchain for rust
 [ -f "$HOME/export-esp.sh" ] && . "$HOME/export-esp.sh"
 
+# WSL: warn when /, the build area or C: are running full (docs/adr/0032)
+command -v disk-usage-warning &>/dev/null && disk-usage-warning
+
 # report cwd to the terminal (OSC 7) so WezTerm splits open in the same dir
 __osc7_cwd() { printf '\e]7;file://%s%s\e\\' "$HOSTNAME" "$PWD"; }
 [[ "$PROMPT_COMMAND" == *__osc7_cwd* ]] || PROMPT_COMMAND="__osc7_cwd${PROMPT_COMMAND:+; $PROMPT_COMMAND}"

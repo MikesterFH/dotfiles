@@ -60,6 +60,9 @@ command -v starship &>/dev/null && eval "$(starship init zsh)"
 # A project's dev shell on cd (docs/adr/0030-devshells-with-direnv.md)
 command -v direnv &>/dev/null && eval "$(direnv hook zsh)"
 
+# WSL: warn when /, the build area or C: are running full (docs/adr/0032)
+command -v disk-usage-warning &>/dev/null && disk-usage-warning
+
 # -- wezterm ------------------------------------------------------------------
 
 # Shell integration: sets the WEZTERM_PROG user var to the running command, so

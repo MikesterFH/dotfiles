@@ -10,11 +10,14 @@ This repo *is* chezmoi's **Source Dir** — its `home/` folder (selected by `.ch
 | --- | --- |
 | macOS (nix-darwin) | bash, zsh, tmux, git, starship, wezterm, VS Code, nvim, zed, Yazi, iTerm2; GUI apps as Homebrew casks |
 | Linux / NixOS / WSL (Nix) | same as macOS, minus iTerm2 |
-| Native Windows (chezmoi) | GUI apps only: wezterm, VS Code, zed, Windows Terminal, GlazeWM/Zebar, Zen, a PowerShell profile, git config — CLI work happens in WSL |
+| Native Windows (chezmoi) | GUI apps only: wezterm, VS Code, zed, Windows Terminal, GlazeWM/Zebar, Zen, a PowerShell profile, git config, `~\.wslconfig` — CLI work happens in WSL |
 
 macOS, Linux and WSL are set up with Nix (see "Nix setup" below, ADR 0028); the chezmoi steps further down are for native Windows and, until it is removed, the old macOS/Linux path.
 
-WSL is treated as the Linux Target. The one exception: git uses the Windows host's Git Credential Manager (from Git for Windows, a Bootstrap Package there), so WSL and Windows share one login — see `docs/adr/0029-wsl-git-credentials-via-windows-gcm.md`.
+WSL is treated as the Linux Target, with two exceptions:
+
+- git uses the Windows host's Git Credential Manager (from Git for Windows, a Bootstrap Package there), so WSL and Windows share one login — see `docs/adr/0029-wsl-git-credentials-via-windows-gcm.md`.
+- Resource limits, so builds and agents can't fill C: — see `docs/adr/0032-wsl-resource-limits.md`. `~\.wslconfig` caps new distros' virtual disks at 150 GB; inside a WSL set up with chezmoi (the Nix path does not do this part yet) a `run_onchange_` script (sudo) sets `vm.swappiness=10`, mounts a 60 GB build area at `/mnt/build`, installs a daily `build-cache-cleanup` timer and a `disk-usage-warning` that `.bashrc`/`.zshrc` run at 80 % usage; `~/.cargo/config.toml` builds into `/mnt/build`. An existing distro is capped once by hand from PowerShell: `wsl --shutdown`, then `wsl --manage <distro> --resize 150GB`.
 
 ## Installing chezmoi
 

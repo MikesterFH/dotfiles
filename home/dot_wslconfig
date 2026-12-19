@@ -1,0 +1,18 @@
+# WSL2 settings for every distribution on this Windows host.
+# Changes take effect after `wsl --shutdown`. See docs/adr/0032.
+[wsl2]
+networkingMode=mirrored
+dnsTunneling=true
+autoProxy=true
+# memory is left at WSL's default (50 % of host RAM): a fixed small cap made
+# large Rust links swap constantly and kept the SSD at 100 %.
+swap=4GB
+# Max size of a new distro's virtual disk (default 1 TB). A full ext4.vhdx
+# fills C:, and a full C: turns WSL's ext4 read-only. Existing distros:
+# wsl --manage <distro> --resize 150GB
+defaultVhdSize=150GB
+
+[experimental]
+autoMemoryReclaim=gradual
+# No sparseVhd: a sparse vhdx did not give space back here, and diskpart's
+# `compact vdisk` refuses to attach one.

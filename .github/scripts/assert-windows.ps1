@@ -68,6 +68,8 @@ Assert-Absent ".local"
 Assert-Absent ".oh-my-zsh"
 Assert-Absent ".config\aerospace"
 Assert-Absent ".config\cheatsheet"
+Assert-FileExists ".wslconfig"
+
 # Native Windows is GUI-only (docs/superpowers/specs/2026-12-03-nix-everywhere-design.md):
 # the CLI tools and their configs live in WSL, so none of them land here.
 foreach ($path in @(".psmux.conf", ".config\tmux", ".config\mise", ".config\nvim",
@@ -210,6 +212,7 @@ if (Test-Path -Path $gitConfigPath -PathType Leaf) {
     $script:failed = $true
 }
 Assert-Absent ".config\git\credential-manager-wsl"
+Assert-Absent ".cargo\config.toml"
 
 # SKIP_FILES/SKIP_DIRS (from .chezmoiignore) must not have leaked through.
 # Kept in sync by hand with the catch-all list at the bottom of

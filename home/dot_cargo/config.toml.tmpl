@@ -1,0 +1,17 @@
+# Global cargo config, WSL only (docs/adr/0032).
+{{- $cores := output "nproc" | trim | atoi }}
+
+[profile.dev]
+# Line tables only instead of full debuginfo: backtraces keep file:line, the
+# target dir and the linker's RAM/IO shrink several-fold.
+debug = "line-tables-only"
+
+[build]
+{{- if gt $cores 4 }}
+# Leave two cores free so parallel builds don't push WSL into swap.
+jobs = {{ sub $cores 2 }}
+{{- end }}
+# Intermediate artifacts go to the size-capped build area (/mnt/build, set up
+# by run_onchange_after_setup-wsl-resource-limits.sh), one directory per
+# workspace. Final binaries stay in ./target.
+build-dir = "/mnt/build/cargo-build/{workspace-path-hash}"

@@ -1,0 +1,132 @@
+{{- if and (eq .chezmoi.os "linux") .wsl -}}
+#!/bin/bash
+# =============================================================================
+# chezmoi run_onchange script (WSL only): keeps builds and agents from filling
+# the distro's ext4.vhdx and, with it, C:. See docs/adr/0032.
+#
+#   - vm.swappiness=10: WSL swaps to the vhdx, i.e. onto the same SSD
+#   - /mnt/build: 60 GB loop-mounted ext4 image for build artifacts (cargo's
+#     build-dir, ~/.cargo/config.toml). Full means a failed build, not a full C:
+#   - build-cache-cleanup + daily systemd timer: drops build dirs untouched for
+#     14 days, evicts LRU above 85 % usage, clears oversized package caches
+#   - disk-usage-warning: called from .bashrc/.zshrc, warns at 80 %
+#
+# Reruns when this file changes. Needs sudo. The image is created only once;
+# to resize it, unmount /mnt/build, delete /var/lib/build-cache.img and rerun.
+# =============================================================================
+set -euo pipefail
+
+IMG=/var/lib/build-cache.img
+MNT=/mnt/build
+SIZE=60G
+user=$(id -un)
+
+echo "[INFO]  WSL resource limits: swappiness, $MNT ($SIZE), cleanup timer, disk warning"
+
+echo 'vm.swappiness=10' | sudo tee /etc/sysctl.d/99-swappiness.conf >/dev/null
+sudo sysctl -q -p /etc/sysctl.d/99-swappiness.conf || true
+
+# --- size-capped build area --------------------------------------------------
+if [ ! -f "$IMG" ]; then
+    sudo truncate -s "$SIZE" "$IMG"
+    sudo mkfs.ext4 -q -m 0 -L buildcache "$IMG"
+fi
+sudo mkdir -p "$MNT"
+grep -q "^$IMG " /etc/fstab ||
+    echo "$IMG $MNT ext4 loop,noatime,discard,nofail 0 0" | sudo tee -a /etc/fstab >/dev/null
+mountpoint -q "$MNT" || sudo mount "$MNT"
+sudo mkdir -p "$MNT/cargo-build"
+sudo chown "$user:" "$MNT" "$MNT/cargo-build"
+
+# --- cleanup -------------------------------------------------------------------
+sudo tee /usr/local/bin/build-cache-cleanup >/dev/null <<'EOF'
+#!/usr/bin/env bash
+# Removes stale build artifacts and oversized package caches.
+# Installed by the dotfiles (docs/adr/0032).
+set -uo pipefail
+MNT=/mnt/build
+BUILD=$MNT/cargo-build
+MAX_AGE_DAYS=14
+HIGH=85 # start LRU eviction above this usage (%)
+LOW=70  # evict until below this usage (%)
+CACHE_LIMIT_MB=3072
+
+usage() { df --output=pcent "$1" | tail -1 | tr -dc '0-9'; }
+newest() { find "$1" -type f -printf '%T@\n' 2>/dev/null | sort -n | tail -1 | cut -d. -f1; }
+
+if [[ -d $BUILD ]]; then
+  # cargo's {workspace-path-hash} layout: $BUILD/<2 chars>/<rest>/ is one workspace
+  for d in "$BUILD"/*/*/; do
+    [[ -d $d ]] || continue
+    if [[ -z $(find "$d" -type f -mtime -"$MAX_AGE_DAYS" -print -quit 2>/dev/null) ]]; then
+      echo "remove stale: $d"; rm -rf "$d"
+    fi
+  done
+  if (( $(usage "$MNT") > HIGH )); then
+    while read -r _ d; do
+      (( $(usage "$MNT") < LOW )) && break
+      echo "evict (LRU): $d"; rm -rf "$d"
+    done < <(for d in "$BUILD"/*/*/; do [[ -d $d ]] && echo "$(newest "$d" || echo 0) $d"; done | sort -n)
+  fi
+  find "$BUILD" -mindepth 1 -maxdepth 1 -type d -empty -delete
+  fstrim "$MNT" 2>/dev/null || true
+fi
+
+for home in /home/*; do
+  for c in "$home/.npm/_cacache" "$home/.bun/install/cache" "$home/.cache/ms-playwright"; do
+    [[ -d $c ]] || continue
+    mb=$(du -sm "$c" 2>/dev/null | cut -f1)
+    if (( mb > CACHE_LIMIT_MB )); then echo "clear cache ($mb MB): $c"; rm -rf "$c"; fi
+  done
+done
+fstrim / 2>/dev/null || true
+EOF
+sudo chmod 755 /usr/local/bin/build-cache-cleanup
+
+if [ -d /run/systemd/system ]; then
+    sudo tee /etc/systemd/system/build-cache-cleanup.service >/dev/null <<'EOF'
+[Unit]
+Description=Clean stale build artifacts and oversized caches
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/build-cache-cleanup
+Nice=19
+IOSchedulingClass=idle
+EOF
+    sudo tee /etc/systemd/system/build-cache-cleanup.timer >/dev/null <<'EOF'
+[Unit]
+Description=Daily build cache cleanup
+
+[Timer]
+OnBootSec=10min
+OnUnitActiveSec=1d
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+EOF
+    sudo systemctl daemon-reload
+    sudo systemctl enable --now build-cache-cleanup.timer
+else
+    echo "[WARN]  systemd not running (set systemd=true in /etc/wsl.conf): no cleanup timer;"
+    echo "        run 'sudo build-cache-cleanup' by hand."
+fi
+
+# --- warning on shell start ----------------------------------------------------
+sudo tee /usr/local/bin/disk-usage-warning >/dev/null <<'EOF'
+#!/bin/sh
+# Warns when WSL's disk, the build area or the Windows drive are 80 % full.
+# Installed by the dotfiles (docs/adr/0032), called from .bashrc/.zshrc.
+for p in / /mnt/build /mnt/c; do
+  [ "$p" = / ] || mountpoint -q "$p" 2>/dev/null || continue
+  pct=$(df --output=pcent "$p" 2>/dev/null | tail -1 | tr -dc '0-9')
+  [ -n "$pct" ] && [ "$pct" -ge 80 ] &&
+    printf '\033[1;31mWARNING:\033[0m %s is %s%% full (df -h %s)\n' "$p" "$pct" "$p" >&2
+done
+exit 0
+EOF
+sudo chmod 755 /usr/local/bin/disk-usage-warning
+
+echo "[OK]    WSL resource limits in place"
+{{- end -}}
