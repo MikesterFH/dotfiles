@@ -24,15 +24,14 @@ name: chezmoi apply verification
 # keyboard/ never deploys (ADR 0025) and has its own workflow
 # (keyboard.yml); a push touching only it skips this one. A push that also
 # touches anything else still runs it.
+# Pull requests always run it: the jobs are required checks on main, and one
+# that never starts would block the merge for good.
 on:
   push:
     paths-ignore:
       - keyboard/**
       - .github/workflows/keyboard.yml
   pull_request:
-    paths-ignore:
-      - keyboard/**
-      - .github/workflows/keyboard.yml
   workflow_dispatch:
 
 jobs:
