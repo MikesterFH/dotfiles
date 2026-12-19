@@ -1,5 +1,5 @@
 {{- $appNames := includeTemplate "application-names.json" . | fromJson -}}
-{{- if and (has "zen" $appNames) (or (eq .chezmoi.os "darwin") (eq .chezmoi.os "linux")) (not .devpod) -}}
+{{- if and (has "zen" $appNames) (or (eq .chezmoi.os "darwin") (eq .chezmoi.os "linux")) -}}
 #!/usr/bin/env bash
 # =============================================================================
 # chezmoi run_after script: copies ~/.config/zen-profile (user.js,
