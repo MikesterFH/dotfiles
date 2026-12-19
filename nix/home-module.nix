@@ -33,6 +33,7 @@ let
   moduleOptions = {
     "dotfiles.nodejs" = [ cfg.nodejs ];
     "programs.neovim" = [ ];
+    "programs.direnv" = [ ];
   };
 
   attrPackage = name: attr:
@@ -65,8 +66,8 @@ let
   chezmoiConfig = pkgs.writeText "chezmoi.json" (builtins.toJSON {
     data = {
       inherit (cfg) profile;
-      # No WSL credential forwarding: the wrapper it points at is not deployed here.
-      wsl = false;
+      # Git credentials through the Windows host's GCM (ADR 0029).
+      inherit (cfg) wsl;
       git = lib.genAttrs identities (id: cfg.git.${id});
       # APM fails on a read-only local package, so the manifest points at the
       # writable copy home.activation.apm makes of ${self}/agents.
@@ -91,7 +92,7 @@ let
     cp -r ${self} src && chmod -R u+w src && rm src/home/.chezmoiexternal.toml.tmpl
     chezmoi apply --source src --config ${chezmoiConfig} --destination $out \
       --exclude scripts,externals --persistent-state "$TMPDIR/state.boltdb" --force --no-tty \
-      --override-data '{"chezmoi":{"os":"${chezmoiOs}","osRelease":{"id":"nixos"}}}'
+      --override-data '{"chezmoi":{"os":"${chezmoiOs}","osRelease":{"id":"nixos"},"homeDir":"${config.home.homeDirectory}"}}'
     rm -rf $out/.bashrc $out/.config/nvim $out/.config/mise $out/.config/homebrew \
       $out/.config/apt-packages.txt
   '';
@@ -166,6 +167,11 @@ in {
       default     = true;
       description = "Install the Profile's GUI Applications; false on WSL, where they run on the Windows host.";
     };
+    wsl          = lib.mkOption {
+      type        = lib.types.bool;
+      default     = false;
+      description = "The host is a WSL distro: git gets its credentials from the Windows host's Git Credential Manager (ADR 0029).";
+    };
     sourceDir    = lib.mkOption {
       type        = lib.types.str;
       default     = "${config.home.homeDirectory}/dotfiles";
@@ -193,6 +199,15 @@ in {
       # Pre-26.05 defaults kept explicitly: plugins use the Ruby/Python providers.
       withRuby    = true;
       withPython3 = true;
+    };
+
+    # Per-project dev shells (ADR 0030); nix-direnv caches them and keeps them
+    # from being garbage collected. The bashrc/zshrc hook direnv themselves.
+    programs.direnv = {
+      enable                = installs "direnv";
+      package               = set.direnv;
+      nix-direnv.enable     = true;
+      enableBashIntegration = false;
     };
 
     # The bashrc inits starship/zoxide/mise itself.

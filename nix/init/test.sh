@@ -80,6 +80,12 @@ t "wsl --force: cert copied even though local.nix exists" 'cmp -s "$tmp/corp.pem
 t "wsl --force: warns that local.nix is kept" 'grep -q "local.nix" "$tmp/wslforce.out" && grep -q "certificateFiles" "$tmp/wslforce.out"'
 t "wsl: GUI Applications off (they run on the Windows host)" 'grep -q "gui = false" "$d/flake.nix"'
 
+t "wsl: git credentials from the Windows host" 'grep -q "wsl = true" "$d/flake.nix"'
+WSL_DISTRO_NAME=Ubuntu bash "$init" --platform home --profile dev --dir "$tmp/ubuntu" --source-dir /src/dotfiles "${ids_dev[@]}" </dev/null >/dev/null 2>&1
+t "home on a WSL distro: identity says wsl" 'grep -q "wsl *= true" "$tmp/ubuntu/identity.nix"'
+WSL_DISTRO_NAME= bash "$init" --platform home --profile dev --dir "$tmp/plain" --source-dir /src/dotfiles "${ids_dev[@]}" </dev/null >/dev/null 2>&1
+t "home elsewhere: identity says not wsl" 'grep -q "wsl *= false" "$tmp/plain/identity.nix"'
+
 # NixOS-WSL keeps the running system's stateVersion
 mkdir -p "$tmp/bin"; printf '#!/bin/sh\necho "24.11.20250101.abcdef (Vicuna)"\n' >"$tmp/bin/nixos-version"; chmod +x "$tmp/bin/nixos-version"
 PATH="$tmp/bin:$PATH" bash "$init" --platform wsl --profile dev --dir "$tmp/sv" --source-dir /src/dotfiles "${ids_dev[@]}" </dev/null >/dev/null 2>&1
@@ -113,7 +119,7 @@ bash "$init" --platform home --profile dev --dir "$tmp/abls" --source-dir /src/d
 t "agentbox: seatbelt refused on Linux" '[ ! -e "$tmp/abls/flake.nix" ] && grep -q "macOS only" "$tmp/abls.out"'
 
 if command -v nix >/dev/null; then
-  for f in personal/identity.nix dev/identity.nix esc/identity.nix wsl/local.nix wsl/flake.nix personal/flake.nix darwin/flake.nix ab/flake.nix ab/identity.nix abm/flake.nix abm/identity.nix; do
+  for f in personal/identity.nix dev/identity.nix esc/identity.nix wsl/local.nix wsl/flake.nix personal/flake.nix darwin/flake.nix ubuntu/identity.nix ab/flake.nix ab/identity.nix abm/flake.nix abm/identity.nix; do
     t "nix parses $f" 'nix-instantiate --parse "$tmp/$f" >/dev/null 2>&1'
   done
 fi

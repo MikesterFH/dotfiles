@@ -26,7 +26,9 @@
               enable = true; inherit (id.agentbox) harnesses defaultHarness defaultBackend; }; }
           {
             home = { inherit (id) username homeDirectory; stateVersion = "26.05"; };
-            dotfiles = { enable = true; inherit (id) profile sourceDir git; };
+            # On a WSL distro (Ubuntu) GUI Applications and git's credential
+            # manager run on the Windows host.
+            dotfiles = { enable = true; gui = !(id.wsl or false); wsl = id.wsl or false; inherit (id) profile sourceDir git; };
           }
         ];
       };

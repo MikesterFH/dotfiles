@@ -45,8 +45,8 @@
               enable = true; inherit (id.agentbox) harnesses defaultHarness defaultBackend; }; }
           {
             home = { inherit (id) username homeDirectory; stateVersion = "26.05"; };
-            # GUI Applications run on the Windows host.
-            dotfiles = { enable = true; gui = false; inherit (id) profile sourceDir git; };
+            # GUI Applications and git's credential manager run on the Windows host.
+            dotfiles = { enable = true; gui = false; wsl = true; inherit (id) profile sourceDir git; };
           }
         ];
       };

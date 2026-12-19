@@ -88,7 +88,6 @@
 [credential "https://dev.azure.com"]
 	useHttpPath = true
 {{- end }}
-
 {{- if ne .chezmoi.os "windows" }}
 [interactive]
 	diffFilter = delta --color-only

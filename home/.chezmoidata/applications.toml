@@ -278,6 +278,14 @@ brew     = "ffmpeg"
 apt      = "ffmpeg"
 nix      = "ffmpeg"
 
+# Loads a project's dev shell on cd (ADR 0030). Nix hosts only: the dev shells
+# are flakes, so there is nothing to load elsewhere.
+[[application]]
+name     = "direnv"
+kind     = "cli"
+profiles = ["personal", "dev", "dev-server"]
+nix      = { module = "programs.direnv" }
+
 [[application]]
 name     = "uv"
 kind     = "cli"
