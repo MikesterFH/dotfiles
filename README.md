@@ -14,6 +14,8 @@ This repo *is* chezmoi's **Source Dir** — its `home/` folder (selected by `.ch
 
 macOS, Linux and WSL are set up with Nix (see "Nix setup" below, ADR 0028); the chezmoi steps further down are for native Windows and, until it is removed, the old macOS/Linux path.
 
+On a WSL set up with chezmoi, git uses the Windows host's Git Credential Manager (from Git for Windows, installed via `winget.exe` if missing), so WSL and Windows share one login; the Nix path does not set this up yet. See `docs/adr/0029-wsl-git-credentials-via-windows-gcm.md`.
+
 ## Installing chezmoi
 
 - **macOS**: `brew install chezmoi`

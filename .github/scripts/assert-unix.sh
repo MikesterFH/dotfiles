@@ -435,9 +435,17 @@ if [ -f "$gitconfig" ]; then
     if grep -qE '^\s*autocrlf\s*=\s*true\s*$' "$gitconfig"; then
         bad "git config: autocrlf = true present (should be input on this Target)"
     fi
+    # CI runners are never WSL, so no credential forwarding to Windows' GCM
+    # (docs/adr/0029-wsl-git-credentials-via-windows-gcm.md).
+    if grep -qE '^\s*helper\s*=' "$gitconfig"; then
+        bad "git config: credential helper present (only Windows and WSL get one)"
+    else
+        ok "git config: no credential helper"
+    fi
 else
     bad "expected file missing: .config/git/config"
 fi
+assert_absent ".config/git/credential-manager-wsl"
 
 # SKIP_FILES/SKIP_DIRS (from .chezmoiignore) must not have leaked through.
 # Kept in sync by hand with the catch-all list at the bottom of

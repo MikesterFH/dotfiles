@@ -65,6 +65,8 @@ let
   chezmoiConfig = pkgs.writeText "chezmoi.json" (builtins.toJSON {
     data = {
       inherit (cfg) profile;
+      # No WSL credential forwarding: the wrapper it points at is not deployed here.
+      wsl = false;
       git = lib.genAttrs identities (id: cfg.git.${id});
       # APM fails on a read-only local package, so the manifest points at the
       # writable copy home.activation.apm makes of ${self}/agents.

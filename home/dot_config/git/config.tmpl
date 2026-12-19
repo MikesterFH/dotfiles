@@ -73,6 +73,22 @@
 [worktree]
 	useRelativePaths = true
 
+{{- if or (eq .chezmoi.os "windows") .wsl }}
+
+# Git Credential Manager from Git for Windows, also used from WSL through the
+# credential-manager-wsl wrapper, so both share the Windows login and
+# Credential Manager (docs/adr/0029-wsl-git-credentials-via-windows-gcm.md).
+# The empty helper resets helpers from system config, so GCM runs only once.
+[credential]
+	helper =
+	helper = {{ if .wsl }}{{ .chezmoi.homeDir }}/.config/git/credential-manager-wsl{{ else }}manager{{ end }}
+	azreposCredentialType = oauth
+
+# One credential per Azure DevOps organization, not per host
+[credential "https://dev.azure.com"]
+	useHttpPath = true
+{{- end }}
+
 {{- if ne .chezmoi.os "windows" }}
 [interactive]
 	diffFilter = delta --color-only

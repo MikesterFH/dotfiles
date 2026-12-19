@@ -198,10 +198,18 @@ if (Test-Path -Path $gitConfigPath -PathType Leaf) {
         Write-Host "[FAIL] git config: autocrlf = input present (should be true on this Target)"
         $script:failed = $true
     }
+    # Git for Windows' GCM (docs/adr/0029-wsl-git-credentials-via-windows-gcm.md)
+    if ($gitConfig -match '(?m)^\s*helper\s*=\s*manager\s*$') {
+        Write-Host "[OK]   git config: credential helper = manager"
+    } else {
+        Write-Host "[FAIL] git config: credential helper = manager not found in $gitConfigPath"
+        $script:failed = $true
+    }
 } else {
     Write-Host "[FAIL] expected file missing: .config\git\config"
     $script:failed = $true
 }
+Assert-Absent ".config\git\credential-manager-wsl"
 
 # SKIP_FILES/SKIP_DIRS (from .chezmoiignore) must not have leaked through.
 # Kept in sync by hand with the catch-all list at the bottom of
