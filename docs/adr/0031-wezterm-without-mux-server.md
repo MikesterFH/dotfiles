@@ -4,7 +4,7 @@
 
 **Decision:**
 - WezTerm sets no `unix_domains` and no `default_gui_startup_args`. The GUI keeps its tabs and panes in its own process; no `wezterm-mux-server` is started.
-- Sessions that should outlive the window live in tmux (psmux on native Windows, ADR 0005).
+- Sessions that should outlive the window live in tmux, on Windows inside WSL (ADR 0028).
 - WSL tabs stay a local `wsl.exe` program as in ADR 0022: it already works, and `mappings/split.lua` relies on it to open splits in the pane's directory.
 
 **Consequences:** closing WezTerm ends its panes and the shells in them; restoring a layout is tmux's job. Updates ADR 0022's context, which assumed the mux server.

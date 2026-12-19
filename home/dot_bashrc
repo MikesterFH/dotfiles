@@ -116,6 +116,9 @@ fi
 # starship
 command -v starship &>/dev/null && eval "$(starship init bash)"
 
+# direnv: a project's dev shell on cd (docs/adr/0030-devshells-with-direnv.md)
+command -v direnv &>/dev/null && eval "$(direnv hook bash)"
+
 # cargo
 [ -f "$HOME/.cargo/env" ] && . "$HOME/.cargo/env"
 # esp toolchain for rust

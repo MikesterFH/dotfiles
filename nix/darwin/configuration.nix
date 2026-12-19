@@ -3,7 +3,6 @@
 {
   nixpkgs.hostPlatform = "aarch64-darwin";
 
-  system.primaryUser = "michi";
   system.stateVersion = 7;
 
   # Official installer on macOS 15+ uses GID 350 for nixbld.

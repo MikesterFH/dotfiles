@@ -1,6 +1,6 @@
 {{- $appNames := includeTemplate "application-names.json" . | fromJson -}}
 {{- $debianLikeIDs := list "debian" "ubuntu" "pop" "linuxmint" "elementary" -}}
-{{- if and (eq .chezmoi.os "linux") (has .chezmoi.osRelease.id $debianLikeIDs) (not .devpod) -}}
+{{- if and (eq .chezmoi.os "linux") (has .chezmoi.osRelease.id $debianLikeIDs) -}}
 #!/usr/bin/env bash
 # =============================================================================
 # chezmoi run_onchange_after script: installs the current Profile's Linux
@@ -24,10 +24,6 @@
 # categorization (debian/ubuntu/pop/linuxmint/elementary) — this renders
 # empty and never executes on Fedora/Arch/other distros, or on macOS/
 # Windows, see docs/adr/0006-application-category-and-profile-manifests.md.
-# Also excluded on devpod (a devpod container is always .chezmoi.os "linux",
-# so it could otherwise match here) — devpod's Profile still carries GUI
-# apps in its Application list, but a devcontainer shouldn't get them
-# installed, matching .chezmoiignore's existing devpod GUI-config exclusion.
 #
 # Rerun trigger: hash of the rendered manifest, so a changed package
 # identifier reruns this script too, not only a changed Application list.

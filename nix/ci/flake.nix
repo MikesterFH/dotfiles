@@ -12,9 +12,14 @@
       url = "github:nix-community/home-manager";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # Base of the client-machine WSL distro (nixosModules.wsl).
+    nixos-wsl = {
+      url = "github:nix-community/NixOS-WSL";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
-  outputs = { self, dotfiles, nixpkgs, home-manager, ... }:
+  outputs = { self, dotfiles, nixpkgs, home-manager, nixos-wsl, ... }:
     let
       consumer = profile: home-manager.lib.homeManagerConfiguration {
         pkgs = import nixpkgs { system = "x86_64-linux"; config.allowUnfree = true; };
@@ -26,15 +31,35 @@
               enable = true;
               inherit profile;
               git.work     = { name = "CI Work"; email = "work@example.com"; };
-              git.personal = { name = "CI Personal"; email = "personal@example.com"; };
             };
+          }
+          {
+            dotfiles = if profile == "dev"
+              then { git.client   = { name = "CI Client";   email = "client@example.com"; }; }
+              else { git.personal = { name = "CI Personal"; email = "personal@example.com"; }; };
           }
         ];
       };
     in {
       homeConfigurations = {
         personal     = consumer "personal";
+        dev          = consumer "dev";
         dev-server   = consumer "dev-server";
+      };
+
+      # NixOS-WSL system layer as `init` writes it; the user layer is the
+      # standalone home configuration above (dev on client machines).
+      nixosConfigurations.wsl = nixpkgs.lib.nixosSystem {
+        modules = [
+          nixos-wsl.nixosModules.default
+          dotfiles.nixosModules.wsl
+          {
+            nixpkgs.hostPlatform = "x86_64-linux";
+            wsl.enable = true;
+            wsl.defaultUser = "ci";
+            system.stateVersion = "26.05";
+          }
+        ];
       };
 
       # Application name → version the module installs (null: no version to

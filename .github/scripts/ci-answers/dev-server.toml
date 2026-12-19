@@ -5,7 +5,6 @@
 # prompted for; dev-server resolves to CLI tools only, so no GUI configs.
 [data]
     profile = "dev-server"
-    devpod = false
 
 [data.git.personal]
     name = "CI Runner"

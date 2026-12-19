@@ -8,15 +8,16 @@ This repo *is* chezmoi's **Source Dir** — its `home/` folder (selected by `.ch
 
 | Target | What gets deployed |
 | --- | --- |
-| macOS | bash, zsh, tmux, git, starship, wezterm, VS Code, nvim, zed, Yazi, iTerm2 |
-| Linux / WSL | same as macOS, minus iTerm2 |
-| Native Windows | git, starship, wezterm, VS Code, nvim, zed, Yazi, tmux (via [psmux](https://github.com/psmux/psmux), plus a Windows-only `~\.psmux.conf`), Windows Terminal, a PowerShell profile, `~\.wslconfig` — no bash/zsh/iTerm2 |
-| DevPod / devcontainer | git, nvim, starship, zsh only (opt-in, see below) |
+| macOS (nix-darwin) | bash, zsh, tmux, git, starship, wezterm, VS Code, nvim, zed, Yazi, iTerm2; GUI apps as Homebrew casks |
+| Linux / NixOS / WSL (Nix) | same as macOS, minus iTerm2 |
+| Native Windows (chezmoi) | GUI apps only: wezterm, VS Code, zed, Windows Terminal, GlazeWM/Zebar, Zen, a PowerShell profile, git config, `~\.wslconfig` — CLI work happens in WSL |
+
+macOS, Linux and WSL are set up with Nix (see "Nix setup" below, ADR 0028); the chezmoi steps further down are for native Windows and, until it is removed, the old macOS/Linux path.
 
 WSL is treated as the Linux Target, with two exceptions:
 
-- git uses the Windows host's Git Credential Manager (from Git for Windows, installed via `winget.exe` if missing), so WSL and Windows share one login — see `docs/adr/0029-wsl-git-credentials-via-windows-gcm.md`.
-- Resource limits, so builds and agents can't fill C: — see `docs/adr/0032-wsl-resource-limits.md`. `~\.wslconfig` caps new distros' virtual disks at 150 GB; inside WSL a `run_onchange_` script (sudo) sets `vm.swappiness=10`, mounts a 60 GB build area at `/mnt/build`, installs a daily `build-cache-cleanup` timer and a `disk-usage-warning` that `.bashrc`/`.zshrc` run at 80 % usage; `~/.cargo/config.toml` builds into `/mnt/build`. An existing distro is capped once by hand from PowerShell: `wsl --shutdown`, then `wsl --manage <distro> --resize 150GB`.
+- git uses the Windows host's Git Credential Manager (from Git for Windows, a Bootstrap Package there), so WSL and Windows share one login — see `docs/adr/0029-wsl-git-credentials-via-windows-gcm.md`.
+- Resource limits, so builds and agents can't fill C: — see `docs/adr/0032-wsl-resource-limits.md`. `~\.wslconfig` caps new distros' virtual disks at 150 GB; inside a WSL set up with chezmoi (the Nix path does not do this part yet) a `run_onchange_` script (sudo) sets `vm.swappiness=10`, mounts a 60 GB build area at `/mnt/build`, installs a daily `build-cache-cleanup` timer and a `disk-usage-warning` that `.bashrc`/`.zshrc` run at 80 % usage; `~/.cargo/config.toml` builds into `/mnt/build`. An existing distro is capped once by hand from PowerShell: `wsl --shutdown`, then `wsl --manage <distro> --resize 150GB`.
 
 ## Installing chezmoi
 
@@ -47,29 +48,46 @@ You'll be prompted once for:
 
 - **profile** — which kind of machine this is: `personal`, `dev`, or `dev-server`. Scopes which git identities you're asked for next, and which Applications get installed. Every Profile gets the CLI tools the configs rely on (delta, starship, neovim, tmux, fzf, zoxide, yazi, glow, bat, lazygit); `personal`/`dev` also get the GUI apps (wezterm, VS Code, Zed, Windows Terminal, iTerm2 — whichever apply to your OS), `dev-server` gets none of those. There's no per-app prompt or per-machine override; a machine needing a different app set needs a distinct profile. See `docs/adr/0004-machine-profiles.md`, `docs/adr/0006-application-category-and-profile-manifests.md` and `docs/adr/0008-cli-tools-are-applications.md` for the full rationale.
 - **git identity** — name + email for the git contexts your `profile` uses: `personal`+`work` for `personal`, `work`+`client` for `dev`, `personal`+`work` for `dev-server`. These generate `~/.config/git/config.local.{personal,work,client}` (only the ones your profile needs), which the tracked `~/.config/git/config` switches between automatically via `includeIf`, based on which directory you're in (`~/dev/personal/`, `~/dev/work/`, `~/dev/client/`).
-- **DevPod/devcontainer?** — answer `false` on a real machine (the default). See below for when to answer `true`.
 
-After the prompts, a `run_once_` script installs the prerequisite Bootstrap Packages (`git`, `mise`, plus Homebrew itself on macOS if it isn't already present; `git`, `mise`, and [`psmux`](https://github.com/psmux/psmux) on Windows) via your platform's package manager (`brew`/`apt`/`dnf`/`pacman` on macOS/Linux, `winget` on Windows) before the rest of the configs are applied. Docker isn't installed by this workflow on any Target — set it up by hand if you need it.
+After the prompts, a `run_once_` script installs the prerequisite Bootstrap Packages (`git`, `mise`, plus Homebrew itself on macOS if it isn't already present; PowerShell 7 and `git` on Windows) via your platform's package manager (`brew`/`apt`/`dnf`/`pacman` on macOS/Linux, `winget` on Windows) before the rest of the configs are applied. Docker isn't installed by this workflow on any Target — set it up by hand if you need it.
 
-Every Application is declared once in `home/.chezmoidata/applications.toml`. CLI tools with a mise backend are installed by mise from `~/.config/mise/config.toml` on every OS, except where mise has no build for the platform; everything else comes from the platform's package manager below. Their versions are locked in `home/dot_config/mise/mise.lock` (deployed next to the config, installed with `mise install --locked`), so every machine gets the same build; `mise upgrade` doesn't change them, a new lockfile through `chezmoi update` does. The `bump lockfiles` workflow opens that lockfile as a PR every Monday, together with the updated `nixpkgs-unstable` for the Nix module, and its drift report compares both paths' versions (the `drift report` workflow runs the same check on every PR touching a lockfile). After adding, removing or re-pinning a mise Application, regenerate the lockfile with `.github/scripts/mise-lock.sh` (on Linux or macOS, not NixOS) or the `mise lock` workflow on your branch; CI's `mise-lock` check fails until then.
+Every Application is declared once in `home/.chezmoidata/applications.toml`. On the old chezmoi path for macOS and Linux, CLI tools with a mise backend are installed by mise from `~/.config/mise/config.toml`, except where mise has no build for the platform (Nix hosts take every Application from its `nix` field, native Windows gets only GUI Applications); everything else comes from the platform's package manager below. Their versions are locked in `home/dot_config/mise/mise.lock` (deployed next to the config, installed with `mise install --locked`), so every machine gets the same build; `mise upgrade` doesn't change them, a new lockfile through `chezmoi update` does. The `bump lockfiles` workflow opens that lockfile as a PR every Monday, together with the updated `nixpkgs-unstable` for the Nix module, and its drift report compares both paths' versions (the `drift report` workflow runs the same check on every PR touching a lockfile). After adding, removing or re-pinning a mise Application, regenerate the lockfile with `.github/scripts/mise-lock.sh` (on Linux or macOS, not NixOS) or the `mise lock` workflow on your branch; CI's `mise-lock` check fails until then.
 
 On the macOS Target, once Bootstrap and the rest of the Managed Files have run, a `run_onchange_after_` script installs your Profile's remaining Applications (CLI tools mise does not install there, e.g. poppler and ffmpeg; wezterm, VS Code, Zed, iTerm2 as casks) via `brew bundle` against a Homebrew manifest rendered to `~/.config/homebrew/Brewfile`. Since it's `run_onchange_`, editing the Application list and re-running `chezmoi apply` picks up newly-added apps on an already-provisioned machine too, not just on a fresh install.
 
 On the Linux Target, when the distro is Debian-family (Debian, Ubuntu, Pop!\_OS, Linux Mint, elementary OS — matching Bootstrap's own distro detection; no Fedora/Arch Application manifest yet), the same pattern installs your Profile's remaining Applications (system packages such as zsh, file, build-essential, plus poppler-utils and ffmpeg; wezterm, VS Code, Zed) via `apt-get install` against a package list rendered to `~/.config/apt-packages.txt`. Packages your release doesn't ship are skipped and listed as a warning — install those by hand.
 
-On the Windows Target, the same pattern installs your Profile's remaining Applications (the GUI apps and the CLI tools mise does not install there, e.g. 7-Zip and ImageMagick; tmux is replaced by psmux) via `winget import` against a manifest rendered to `~/.config/winget/packages.json`.
+On the Windows Target, the same pattern installs your Profile's GUI Applications (Windows is GUI-only, CLI work happens in WSL) via `winget import` against a manifest rendered to `~/.config/winget/packages.json`.
 
-After the Applications and the mise tools, two more `run_onchange_after_` scripts install the plugin layers: tpm and the `@plugin`s from `tmux.conf` into `~/.config/tmux/plugins` (macOS/Linux), and the Yazi plugins pinned in `package.toml` via `ya pkg install` (every OS). Each reruns when its config file changes. See `docs/adr/0008-cli-tools-are-applications.md`.
+After the Applications and the mise tools, two more `run_onchange_after_` scripts install the plugin layers: tpm and the `@plugin`s from `tmux.conf` into `~/.config/tmux/plugins` (macOS/Linux), and the Yazi plugins pinned in `package.toml` via `ya pkg install` (macOS/Linux; on Nix hosts both come pinned from the flake). Each reruns when its config file changes. See `docs/adr/0008-cli-tools-are-applications.md`.
 
 If you'd rather review what would happen before anything touches your `$HOME`, run `chezmoi init MikesterFH/dotfiles` (no `--apply`) followed by `chezmoi diff`, then `chezmoi apply` once you're happy with it.
 
-### DevPod / devcontainer
+### Nix setup (macOS, Linux, WSL)
 
-Inside a DevPod container or devcontainer, answer the `devpod` prompt with `true` (or run `chezmoi init --promptBool devpod=true --apply MikesterFH/dotfiles`). This narrows the managed set down to `git`, `nvim`, `starship`, and `zsh` — no GUI-app configs, no tmux — matching what a container actually needs.
+1. Install Nix (the [Determinate installer](https://install.determinate.systems)); on a client machine import NixOS-WSL instead, or use Ubuntu from the Store plus the installer if custom distros are not allowed.
+2. Clone this repo to `~/dotfiles` (or pass `--source-dir`): `~/.config/nvim` links into the clone.
+3. Run `nix run github:MikesterFH/dotfiles#init`. It asks the Profile and git identities and writes a private flake to `~/.config/dotfiles/`. Behind a client's TLS-intercepting proxy pass `--ca-cert corp.pem --proxy http://…` (NixOS-WSL only), and for this first run export `NIX_SSL_CERT_FILE=corp.pem` and `https_proxy` (keep them through `sudo -E`), since Nix trusts the cert only after the system switch. To run AI agents isolated with [agentbox](https://github.com/MikesterFH/agentbox) (microVM or bwrap on Linux/WSL, Seatbelt on macOS), add `--harness claude-code --harness copilot …`: `init` switches it on in `identity.nix` and prints the `agentbox login` commands. Per-project `strict` mode goes into `local.nix` as `home.programs.agentbox.projects."/path".mode = "strict";`. A company LiteLLM gateway for pi and opencode goes there too: `home.programs.agentbox.litellm = { url = "https://litellm.corp.example"; caFile = ./corp-ca.pem; };`, then `agentbox login litellm`.
+   On WSL, install Git for Windows on the host (`winget install --id Git.Git -e`, or apply these dotfiles there with chezmoi): git in WSL uses its Credential Manager.
+4. On a Linux/WSL host that had the chezmoi setup, mise's tools would otherwise stay ahead of Nix's on PATH; the module owns an empty `~/.config/mise/config.toml` (the old one is kept as `.pre-nix`), and `mise implode` removes mise entirely. Run the commands `init` prints: `sudo darwin-rebuild switch …` on the Mac; `sudo nixos-rebuild switch …` and then `nix run github:nix-community/home-manager -- switch -b pre-nix …` on NixOS-WSL; only the latter elsewhere. Files chezmoi wrote before are kept as `*.pre-nix`.
+
+Later: edit `~/.config/dotfiles/local.nix` for machine-specific additions, `nix flake update` in that directory to move to a newer dotfiles revision, `init --force` to change the answers. Rollback is the previous generation (`home-manager generations`, `darwin-rebuild --list-generations`).
+
+### Adding tools and settings on a Nix host
+
+- **Every machine:** an entry in `home/.chezmoidata/applications.toml` (its `nix` field).
+- **This machine:** `~/.config/dotfiles/local.nix`, home-manager options under `home`, NixOS options under `system` (NixOS-WSL only), e.g. `home = { programs.htop.enable = true; };`. For packages write `home` as a module: `home = { pkgs, ... }: { home.packages = [ pkgs.azure-cli ]; };`.
+- **One project:** a dev shell that direnv loads on `cd` (`docs/adr/0030-devshells-with-direnv.md`):
+
+  ```sh
+  nix flake init -t github:MikesterFH/dotfiles   # writes flake.nix and .envrc
+  git add flake.nix .envrc                       # a flake only sees tracked files
+  direnv allow
+  ```
 
 ### NixOS (home-manager module)
 
-On a NixOS host chezmoi never runs: add this repo as a flake input and import `homeManagerModules.default` (`nix/home-module.nix`, ADR 0021). It installs the Profile's Applications from their `nix` field in `applications.toml` and links or renders the configs from `home/`:
+On a NixOS host there is no chezmoi install path (the module only runs `chezmoi apply` at build time to render the configs): add this repo as a flake input and import `homeManagerModules.default` (`nix/home-module.nix`, ADR 0021). It installs the Profile's Applications from their `nix` field in `applications.toml` and links or renders the configs from `home/`:
 
 ```nix
 dotfiles = {
@@ -77,28 +95,31 @@ dotfiles = {
   profile = "dev-server";               # or "personal" (adds the GUI apps)
   git.work     = { name = "…"; email = "…"; };
   git.personal = { name = "…"; email = "…"; };
+  # sourceDir = "/home/me/dotfiles";    # a clone is required: ~/.config/nvim links into it
   # packageSet = pkgs;                  # default: the flake's nixpkgs-unstable input
 };
 ```
 
-Every Application comes from `dotfiles.packageSet`, by default this flake's `nixpkgs-unstable` input (with your nixpkgs config, so `allowUnfree` covers VS Code); set it to `pkgs` to use the system's nixpkgs. `nix/ci/flake.nix` is a minimal consumer that CI builds for both Profiles.
+Every Application comes from `dotfiles.packageSet`, by default this flake's `nixpkgs-unstable` input (with your nixpkgs config, so `allowUnfree` covers VS Code); set it to `pkgs` to use the system's nixpkgs. `nix/ci/flake.nix` is a minimal consumer that CI builds for every Profile.
 
 ### macOS system Nix setup (nix-darwin)
 
-On the Mac, [nix-darwin](https://github.com/nix-darwin/nix-darwin) manages Nix itself, from its own flake in `nix/darwin/` (ADR 0027). It sets the Nix settings (flakes, the saunaController aarch64-linux builder), a weekly garbage collection and store optimisation, the SSH known hosts and Touch ID for `sudo`. chezmoi still deploys the dotfiles, and nix-darwin installs no packages.
+On the Mac, [nix-darwin](https://github.com/nix-darwin/nix-darwin) manages Nix itself, from its own flake in `nix/darwin/` (ADR 0027). It sets the Nix settings (flakes, the saunaController aarch64-linux builder), a weekly garbage collection and store optimisation, the SSH known hosts and Touch ID for `sudo`, installs the GUI Applications as Homebrew casks and runs home-manager for the dotfiles. On the Mac it is applied through the flake `init` writes (`darwinModules.mmbp`); `nix/darwin/flake.nix` is the reference consumer CI evaluates.
 
 ```sh
-# apply after a change in nix/darwin/
-sudo darwin-rebuild switch --flake "path:$HOME/dotfiles/nix/darwin#MMBP"
+# apply on the Mac (the flake init wrote; never nix/darwin, that is CI's placeholder consumer)
+sudo darwin-rebuild switch --flake "path:$HOME/.config/dotfiles#default"
 
-# update nixpkgs and nix-darwin
-nix flake update --flake path:nix/darwin
+# update dotfiles, nixpkgs and nix-darwin
+nix flake update --flake "path:$HOME/.config/dotfiles"
 ```
+
+Homebrew cleanup is off (`cleanup = "none"`) until the chezmoi path is removed: the first switch adds the casks but uninstalls nothing.
 
 First switch on a Mac that has Nix from the official installer: nix-darwin refuses to overwrite files it doesn't recognise (`/etc/nix/nix.conf`, `/etc/bashrc`, `/etc/zshrc`, `/etc/pam.d/sudo_local`, `/etc/ssh/ssh_known_hosts`, …). Move each one it names to `<file>.before-nix-darwin`, then run the bootstrap with the flake features on the command line, since the moved `nix.conf` had them:
 
 ```sh
-sudo nix --extra-experimental-features 'nix-command flakes' run nix-darwin -- switch --flake "path:$HOME/dotfiles/nix/darwin#MMBP"
+sudo nix --extra-experimental-features 'nix-command flakes' run nix-darwin -- switch --flake "path:$HOME/.config/dotfiles#default"
 ```
 
 ## Making changes afterward
@@ -121,52 +142,22 @@ chezmoi update             # git pull in the Source Dir, then apply
 
 If chezmoi warns `config file template has changed, run chezmoi init to regenerate config file`, run `chezmoi init` (it re-renders `~/.config/chezmoi/chezmoi.toml` from `.chezmoi.toml.tmpl` without asking again for answers it already has), then `chezmoi apply`. Skipping it leaves the config's data stale (Profile answers, git identities); the Application list itself comes from `applications.toml` and is always current.
 
-Package managers never remove what they installed before, so after the switch of the CLI tools to mise (ADR 0023) an existing machine keeps its old copies. Once `mise ls` shows nothing missing and `which -a <tool>` lists the mise path first, remove them and old mise versions:
+On a Nix host, old Homebrew, apt and mise copies of CLI tools stay installed until you remove them; the cleanup is tracked in #63.
 
-```sh
-mise prune --yes
-# macOS: keep eza (no macOS build in mise) and any formula `brew uses --installed <name>` lists a dependant for
-brew uninstall bat fd fzf glow helix hunk jq lazygit starship tmux yazi zoxide git-delta uv resvg sevenzip cmake imagemagick tree-sitter ripgrep
-# Linux (Debian family)
-sudo apt remove tmux cmake 7zip jq
-# Windows: keep eza on Windows on ARM, 7-Zip, ImageMagick, poppler, resvg (still winget there)
-winget uninstall dandavison.delta Starship.Starship junegunn.fzf ajeetdsouza.zoxide sxyazi.yazi charmbracelet.glow sharkdp.bat JesseDuffield.lazygit BurntSushi.ripgrep.MSVC sharkdp.fd eza-community.eza astral-sh.uv Helix.Helix Kitware.CMake jqlang.jq
-```
-
-`brew uninstall` refuses a formula another one still needs; leave that one installed.
-
-### Neovim and psmux on Windows
-
-`home/dot_config/nvim` is the canonical Neovim configuration, including `lazy-lock.json`.
-On Windows, `home/.chezmoiscripts/windows/run_after_copy-nvim-windows.ps1.tmpl` mirrors its applied copy to
-`AppData\Local\nvim`. Make future changes in the Source Dir rather than only in
-that local copy.
-
-`dot_psmux.conf` deploys to `~\.psmux.conf` on native Windows only (not WSL or
-DevPod). psmux reads it before the legacy `~\.tmux.conf`, which is left untouched.
-It preserves the `Ctrl+f` prefix, Neovim-aware `Ctrl+h/j/k/l` navigation, network
-status and clock, without the battery plugin or vim-navigator background poller.
-Reload it with `Ctrl+f`, then `r`. The conditional navigation requires psmux 3.4+.
-PPM and the declared plugins must already be installed under `~\.psmux\plugins`;
-plugin scripts that invoke `pwsh` require PowerShell 7.
+Native Windows is GUI-only since ADR 0028: its CLI tools (`mise`, `psmux` and the winget CLI packages) are no longer managed there and can be uninstalled.
 
 ### Yazi previews
 
 Markdown is rendered with Glow; text and code use bat with syntax highlighting
 and line numbers. Both run through the Piper plugin. Other previewers remain
 unchanged. The configuration and pinned `package.toml` are deployed to
-`~/.config/yazi` on every platform; on Windows the `run_after_set-yazi-env-windows`
-script sets `YAZI_CONFIG_HOME` to that path instead of Yazi's default
-`AppData\Roaming\yazi\config`.
+`~/.config/yazi` on macOS, Linux and WSL (native Windows has no Yazi).
 
 `glow` and `bat` are installed as Applications, and `ya pkg install` runs
 on apply whenever `package.toml` changes. Debian/Ubuntu name the bat
 executable `batcat`; make it available as `bat` on your PATH for these rules.
 
-Yazi needs `file` for MIME detection, and Piper needs `sh`. On Windows the same
-script also sets `YAZI_FILE_ONE` to Git for Windows' `usr\bin\file.exe`
-and adds Git's `bin` directory to your user PATH for `sh.exe`. Restart your
-terminal after the first apply so Yazi inherits the updated environment.
+Yazi needs `file` for MIME detection, and Piper needs `sh`.
 
 ## Repo layout
 
@@ -174,14 +165,17 @@ terminal after the first apply so Yazi inherits the updated environment.
 .chezmoiroot          # contains "home": chezmoi reads its Source State from home/
 home/                 # mirrors $HOME
   dot_*, private_*, *.tmpl, AppData/, Library/, Documents/
-  .chezmoiignore      # per OS / Profile / DevPod: what actually gets deployed
+  .chezmoiignore      # per OS / Profile: what actually gets deployed
   .chezmoi.toml.tmpl  # the init prompts described above
   .chezmoitemplates/  # shared template partials (VS Code/zed settings reused across OS paths)
   .chezmoiscripts/    # run_* scripts, grouped by OS; creates no directory in $HOME
     unix/  darwin/  linux/  windows/
+agents/               # own APM package: skills etc. for every agent harness (ADR 0026)
+keyboard/             # Corne ZMK config (ADR 0025)
 nix/                  # never deployed by chezmoi
-  home-module.nix     # home-manager module for NixOS (ADR 0021)
+  home-module.nix     # home-manager module for every Nix host (ADR 0021, 0028)
   ci/                 # minimal consumer of the module, built by CI
+  templates/          # `nix flake init -t`: project dev shell (ADR 0030)
   darwin/             # nix-darwin config for the Mac's Nix setup (ADR 0027)
 docs/  .github/       # ADRs, agent docs, CI
 ```
