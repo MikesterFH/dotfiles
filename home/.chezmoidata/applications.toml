@@ -87,6 +87,16 @@ brew     = "tmux"
 apt      = "tmux"
 nix      = "tmux"
 
+# Parallel trial next to tmux (issue #64); a tmux replacement gets its own ADR.
+# No mise entry: its lock can't be regenerated on a NixOS host, and Nix covers
+# every Unix Target (ADR 0028).
+[[application]]
+name     = "tuios"
+kind     = "cli"
+profiles = ["dev", "dev-server"]
+brew     = "tuios"
+nix      = "tuios"
+
 [[application]]
 name     = "fzf"
 kind     = "cli"

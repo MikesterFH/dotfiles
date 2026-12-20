@@ -1,0 +1,75 @@
+# TUIOS, a parallel trial next to tmux (issue #64): the keys after the
+# leader follow tmux.conf. Option and action names are from TUIOS 0.13.3
+# (`tuios list-options`, `tuios keybinds list`); check a change with
+# `tuios keybinds doctor`. Manual steps (daemon service, agent hooks) are in
+# README.md next to this file in the Source Dir.
+#
+# TUIOS reads ~/.config/tuios/config.toml on macOS too, as long as
+# ~/Library/Application Support/tuios/config.toml does not exist.
+
+[startup]
+tiled = true
+daemon = true
+
+[appearance]
+theme = "tokyonight"
+# C-hjkl through Neovim splits first (tuios-nvim-navigator in nvim)
+nvim_navigation = true
+# Mouse (scroll, select, border resize) is always on; panes and workspaces
+# count from 1 by default, and splits start in the pane's folder
+# (new_window_inherit_cwd, default true).
+
+[keybindings]
+leader_key = "ctrl+f"
+
+# ctrl+p stays with the shell and Neovim; the palette is on leader P
+[keybindings.global]
+command_palette = []
+
+# Without the leader, as vim-tmux-navigator in tmux: C-hjkl move between
+# panes, and through Neovim splits with nvim_navigation. The keys must match
+# the mappings in nvim/lua/config/keymaps.lua. Alt+arrows, TUIOS's
+# defaults, go back to the shell (word moves).
+[keybindings.terminal_mode]
+terminal_focus_left = ["ctrl+h"]
+focus_down = ["ctrl+j"]
+focus_up = ["ctrl+k"]
+terminal_focus_right = ["ctrl+l"]
+
+# After the leader. Defaults kept: - and | split (also \), i the agents
+# inbox, U a worktree session, [ copy mode, d detach.
+[keybindings.prefix_mode]
+# h/j/k/l resize by 5, repeatable (tmux bind -r); their defaults move to
+# the command palette (leader P)
+resize_pane_left_5 = ["h"]
+resize_pane_down_5 = ["j"]
+resize_pane_up_5 = ["k"]
+resize_pane_right_5 = ["l"]
+prefix_jump_notif = []
+prefix_keybinds = []
+# m zooms, as tmux resize-pane -Z; minimize: m in window mode, or the palette
+prefix_fullscreen = ["m", "z"]
+prefix_minimize = []
+# v enters copy mode (vi keys: v select, y yank); review moves to the palette
+prefix_selection = ["v", "["]
+prefix_review = []
+# s picks a session (sessionx), S the scrollback browser it had
+prefix_session_switcher = ["s"]
+prefix_scrollback = ["S"]
+# n makes a session, as tmux.conf's bind n; next window stays on tab
+new_session = ["n"]
+prefix_next_window = ["tab"]
+# f is the sessionizer below; file search moves to the palette
+prefix_file_search = []
+
+# Sessionizer: fzf over the git projects under ~/dev, then a session named
+# after the folder, made if missing.
+[[keybindings.command]]
+key = "prefix+f"
+type = "popup"
+description = "Session from a project folder"
+command = '''
+dir=$(find "$HOME/dev" -mindepth 2 -maxdepth 4 -name .git -prune -exec dirname {} \; 2>/dev/null | sort | fzf --prompt 'project> ') || exit 0
+name=$(basename "$dir" | tr '.:' '__')
+tuios switch-session "$name" --create --cwd "$dir"
+'''

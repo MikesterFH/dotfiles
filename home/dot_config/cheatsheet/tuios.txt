@@ -1,0 +1,15 @@
+== TUIOS (leader = ⌃f, trial next to tmux)
+  leader -              split below
+  leader | (or \)       split right
+  leader h/j/k/l        resize pane (repeatable)
+  leader m (or z)       zoom pane
+  leader v (or [)       copy mode (v select, y yank)
+  leader n              new session
+  leader s              session picker
+  leader f              sessionizer (fzf over ~/dev projects)
+  leader i              agents inbox
+  leader U              new worktree session
+  leader d              detach (session keeps running)
+  leader P              command palette
+  leader ?              help, all keys
+  ⌃h / ⌃j / ⌃k / ⌃l     pane left/down/up/right (Neovim-aware)

@@ -1,5 +1,5 @@
 ---@module "utils.passthrough"
----Detects panes whose foreground program owns the keyboard (tmux, psmux, ssh, ...).
+---Detects panes whose foreground program owns the keyboard (tmux, tuios, psmux, ssh, ...).
 ---Keys that collide with those programs (leader, Ctrl+hjkl) are forwarded to them.
 
 local M = {}
@@ -12,6 +12,7 @@ M.programs = {
   ["mosh-client"] = true,
   et = true,
   tmux = true,
+  tuios = true,
   psmux = true,
   pmux = true,
 }
